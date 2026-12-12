@@ -72,7 +72,7 @@ describe('Announcer', () => {
     announcer.setUserState('listening');
     wait(1200);
     expect(spoken).toEqual([
-      'There are 2 updates; cover them in one short, natural reply, questions last: (1) The tests pass. (2) May it push?',
+      'There are 2 updates; cover them together in two or three short sentences, questions last: (1) The tests pass. (2) May it push?',
     ]);
   });
 

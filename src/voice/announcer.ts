@@ -122,7 +122,7 @@ export class Announcer {
     const text =
       items.length === 1
         ? items[0]!.text
-        : `There are ${items.length} updates; cover them in one short, natural reply, questions last: ` +
+        : `There are ${items.length} updates; cover them together in two or three short sentences, questions last: ` +
           items.map((i, n) => `(${n + 1}) ${i.text}`).join(' ');
     const now = this.o.now();
     this.o.onEvent('delivered', {

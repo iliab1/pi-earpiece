@@ -100,6 +100,10 @@ export interface RunMessage {
 /** The voice model takes about 500 tokens per message; leave room for the instruction. */
 const SPOKEN_LIMIT = 1000;
 
+/** How long the voice may talk about a run: the user can read the rest on screen. */
+const SHORT =
+  'In one or two short sentences and in your own words, giving the outcome and leaving out the details the user can read on screen';
+
 /** The text of a session message, without tool calls and images. */
 export function messageText(m: RunMessage): string {
   const text =
@@ -143,7 +147,7 @@ export function lastAssistantText(messages: RunMessage[] = []): string {
 export function runOutcome(messages: RunMessage[] = []): string {
   const last = [...messages].reverse().find((m) => m.role === 'assistant');
   if (last?.stopReason === 'error') {
-    return `Tell the user the coding session hit an error and stopped, and say briefly what it was: ${(last.errorMessage ?? 'unknown error').slice(0, 300)}`;
+    return `${SHORT}, tell the user the coding session hit an error and stopped, and what the error was: ${(last.errorMessage ?? 'unknown error').slice(0, 300)}`;
   }
   // 🎤 marks what the user said; the session sometimes copies it onto its own messages.
   const said = lastAssistantText(messages)
@@ -151,7 +155,7 @@ export function runOutcome(messages: RunMessage[] = []): string {
     .trim();
   if (!said) return '';
   const end = ending(said, SPOKEN_LIMIT);
-  return `Tell the user, briefly and in your own words, what the coding session just reported${
+  return `${SHORT}, tell the user what the coding session just reported${
     end === said
       ? ''
       : ' (this is the end of a longer message; say nothing about the part you were not given)'

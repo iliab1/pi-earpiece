@@ -142,7 +142,7 @@ describe('runOutcome: what the voice is told when a run ends', () => {
     expect(
       runOutcome([{ role: 'assistant', content: [{ type: 'text', text: 'All tests pass.' }] }]),
     ).toBe(
-      'Tell the user, briefly and in your own words, what the coding session just reported: All tests pass.',
+      'In one or two short sentences and in your own words, giving the outcome and leaving out the details the user can read on screen, tell the user what the coding session just reported: All tests pass.',
     );
   });
 
@@ -167,7 +167,7 @@ describe('runOutcome: what the voice is told when a run ends', () => {
 
   it('cuts a long report to what the voice model takes', () => {
     const outcome = runOutcome([{ role: 'assistant', content: 'x'.repeat(5000) }]);
-    expect(outcome.length).toBeLessThan(1200);
+    expect(outcome.length).toBeLessThan(1400);
   });
 
   it('passes on the end of a long report, where the conclusion is', () => {
