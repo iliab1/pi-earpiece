@@ -104,9 +104,12 @@ export class VoiceProcess {
     if (child.exitCode === null) child.kill('SIGHUP');
   }
 
-  /** Call the voice process's API. Resolves with the JSON reply, or undefined if it can't be reached. */
+  /**
+   * Call the voice process's API. Resolves with the JSON reply, or undefined if it
+   * can't be reached or this process has been stopped.
+   */
   post(path: string, body: unknown): Promise<unknown> {
-    if (!this.info) return Promise.resolve(undefined);
+    if (!this.info || this.stream.signal.aborted) return Promise.resolve(undefined);
     return fetch(`http://127.0.0.1:${this.info.port}${path}`, {
       method: 'POST',
       headers: { authorization: `Bearer ${this.info.token}`, 'content-type': 'application/json' },
@@ -145,7 +148,9 @@ export class VoiceProcess {
             if (!data) continue;
             const event = JSON.parse(data.slice(6)) as Partial<StreamEvent>;
             if (event.seq !== undefined) after = event.seq;
-            if (event.entry) void this.onEvent(event.entry);
+            // A frame can arrive while the stream is being torn down: a stopped
+            // process is silent, so nobody downstream has to check which one it was.
+            if (event.entry && !this.stream.signal.aborted) void this.onEvent(event.entry);
           }
         }
       } catch {

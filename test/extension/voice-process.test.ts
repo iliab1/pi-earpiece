@@ -56,6 +56,13 @@ describe('VoiceProcess, joining one that is running', () => {
     expect((await fetch(`http://127.0.0.1:${api.port}/health`)).ok).toBe(true);
   });
 
+  it('says nothing more to a voice process it has stopped following', async () => {
+    await voiceProcess.start();
+    await voiceProcess.stop();
+    expect(await voiceProcess.post('/voice/mute', { muted: true })).toBeUndefined();
+    expect(voice.mutes).toEqual([]);
+  });
+
   it('resolves with undefined when the voice process cannot be reached', async () => {
     await voiceProcess.start();
     await api.close();

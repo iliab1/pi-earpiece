@@ -33,7 +33,7 @@ export default function piEarpiece(pi: ExtensionAPI) {
   let muted = false;
   let ui: ExtensionContext['ui'] | undefined;
   const conversation = new Conversation();
-  const requests = new Requests(pi, conversation, (path, body) => voice?.post(path, body));
+  const requests = new Requests(pi, conversation);
 
   const status = (text: string | undefined) => ui?.setStatus?.(KEY, text);
   const showMuted = () =>
@@ -51,9 +51,11 @@ export default function piEarpiece(pi: ExtensionAPI) {
   const connect = () => {
     const transcript = new Transcript();
     const reported = new Set<string>(); // it retries, and fails the same way each time
+    // A stopped VoiceProcess delivers nothing, so every entry here is from a live one
+    // and is answered through the process that raised it.
     const connected = new VoiceProcess((entry: StreamEntry) => {
-      if (isEvent(entry, 'host.request')) void requests.handle(entry);
-      if (voice !== connected) return;
+      if (isEvent(entry, 'host.request'))
+        void requests.handle(entry, (path, body) => connected.post(path, body));
       if (isEvent(entry, 'turn')) conversation.add(entry.role, entry.text);
       if (transcript.add(entry)) ui?.setWidget?.(KEY, transcript.render());
       if (isEvent(entry, 'voice.error') && !reported.has(entry.message)) {

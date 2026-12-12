@@ -16,22 +16,18 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const refused = (err: unknown) =>
   `Tell the user the coding session couldn't take that: ${(err as Error).message.slice(0, 300)}`;
 
+/** Calls the API of the voice process a request came from. */
+type Post = (path: string, body: unknown) => unknown;
+
 export class Requests {
   private busy = false;
   private onRunStart: (() => void) | undefined;
   private pi: ExtensionAPI;
   private conversation: Conversation;
-  private post: (path: string, body: unknown) => unknown;
 
-  /** `post` calls the voice process's API. */
-  constructor(
-    pi: ExtensionAPI,
-    conversation: Conversation,
-    post: (path: string, body: unknown) => unknown,
-  ) {
+  constructor(pi: ExtensionAPI, conversation: Conversation) {
     this.pi = pi;
     this.conversation = conversation;
-    this.post = post;
   }
 
   /** The session started a run. */
@@ -46,10 +42,10 @@ export class Requests {
   }
 
   /** Pass a request to the session and answer the voice process within seconds. */
-  async handle(request: HostRequest) {
+  async handle(request: HostRequest, post: Post) {
     const { pi } = this;
     const wasBusy = this.busy;
-    const reply = (text: string) => void this.post('/host/reply', { id: request.id, reply: text });
+    const reply = (text: string) => void post('/host/reply', { id: request.id, reply: text });
 
     let started = false;
     const runStarted = new Promise<void>((resolve) => {
@@ -80,7 +76,7 @@ export class Requests {
     );
     // Refused after all. Once a run has started, the end of the run reports how it went.
     sent.catch((err) => {
-      if (!started) void this.post('/announce', { text: refused(err) });
+      if (!started) void post('/announce', { text: refused(err) });
     });
   }
 }
