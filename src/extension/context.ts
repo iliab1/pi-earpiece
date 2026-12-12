@@ -8,6 +8,10 @@
 // What was said by voice that the session hasn't been given yet. It goes into the
 // session's context when its next run starts, so the session can follow a request
 // like "yeah, do that".
+//
+// Words the voice already handed over as a request are left out, so they are not in
+// the session's context twice. Which words those are is not guessed here: the voice
+// process keeps that record and names them (`turn.delegated`, `host.request.covers`).
 
 const SPEAKERS = { user: 'User', assistant: 'Voice assistant' } as const;
 
@@ -16,46 +20,47 @@ const INTRO =
   'The user is talking to you through a voice assistant (pi-earpiece). Messages that start with 🎤 were spoken and transcribed, so names and technical terms may be misheard: read them in the light of the project. The voice assistant tells the user aloud what your last message of a run says, so end each run with a short summary in plain words.';
 
 const MAX_CHARS = 3000;
-/** How long after a request its own words can still arrive as a turn. */
-const ECHO_MS = 5000;
 
-const norm = (s: string) =>
-  ` ${s
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()} `;
+/** One utterance as it is compared and stored: whitespace is the only difference allowed. */
+const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/** What is left of an utterance after a hand-over cut it mid-sentence: the punctuation at the cut belongs to neither half. */
+const afterCut = (s: string) => s.replace(/^[^\p{L}\p{N}]+/u, '');
 
 export class Conversation {
   /** One per utterance, so the words of a request can be left out. */
   private lines: { role: keyof typeof SPEAKERS; text: string }[] = [];
   private introduced = false;
-  private request = { words: '', at: 0 };
-  private now: () => number;
-
-  constructor(now: () => number = Date.now) {
-    this.now = now;
-  }
+  private requests = false;
 
   /** Voice was turned on: the session is told how this works again. */
   voiceOn() {
     this.introduced = false;
   }
 
-  /** A finished utterance. */
-  add(role: string, text: string) {
+  /**
+   * A finished utterance. `delegated` is the leading part of it the voice already
+   * handed to the session as a request, which is therefore left out here.
+   */
+  add(role: string, text: string, delegated?: string) {
     if (role !== 'user' && role !== 'assistant') return;
-    const said = text.replace(/\s+/g, ' ').trim();
+    let said = flat(text);
+    const carried = delegated ? flat(delegated) : '';
+    // A hand-over can come mid-sentence: what follows it is all that is left to tell.
+    if (carried && said.startsWith(carried)) said = afterCut(said.slice(carried.length));
     if (!said) return;
-    // The words of a request can arrive as a turn just after the request itself.
-    if (role === 'user' && this.now() - this.request.at < ECHO_MS && this.inRequest(said)) return;
     this.lines.push({ role, text: said });
   }
 
-  /** A spoken request is going to the session as a message of its own. */
-  requested(text: string) {
-    this.request = { words: norm(text), at: this.now() };
-    // Don't repeat its words here.
-    this.lines = this.lines.filter((l) => l.role !== 'user' || !this.inRequest(l.text));
+  /** A spoken request is going to the session as a message of its own, carrying these utterances. */
+  requested(covers: readonly string[] = []) {
+    this.requests = true;
+    // Don't repeat its words here: for each utterance it carried, the latest one that reads the same.
+    for (const cover of covers) {
+      const carried = afterCut(flat(cover));
+      const at = this.lines.map((l) => l.role === 'user' && l.text === carried).lastIndexOf(true);
+      if (at >= 0) this.lines.splice(at, 1);
+    }
   }
 
   /** What the session should be told now; empty if nothing. Clears what it returns. */
@@ -69,7 +74,7 @@ export class Conversation {
       .trim();
     this.lines = [];
     const parts: string[] = [];
-    if (!this.introduced && (said || this.request.at)) {
+    if (!this.introduced && (said || this.requests)) {
       this.introduced = true;
       parts.push(INTRO);
     }
@@ -78,10 +83,6 @@ export class Conversation {
         `Said in the voice conversation since your last message (the user's request itself is a separate message):\n${said.length > MAX_CHARS ? `…${said.slice(-MAX_CHARS)}` : said}`,
       );
     return parts.join('\n\n');
-  }
-
-  private inRequest(text: string): boolean {
-    return this.request.words.includes(norm(text));
   }
 }
 

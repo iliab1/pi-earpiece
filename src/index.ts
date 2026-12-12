@@ -56,7 +56,7 @@ export default function piEarpiece(pi: ExtensionAPI) {
     const connected = new VoiceProcess((entry: StreamEntry) => {
       if (isEvent(entry, 'host.request'))
         void requests.handle(entry, (path, body) => connected.post(path, body));
-      if (isEvent(entry, 'turn')) conversation.add(entry.role, entry.text);
+      if (isEvent(entry, 'turn')) conversation.add(entry.role, entry.text, entry.delegated);
       if (transcript.add(entry)) ui?.setWidget?.(KEY, transcript.render());
       if (isEvent(entry, 'voice.error') && !reported.has(entry.message)) {
         reported.add(entry.message);

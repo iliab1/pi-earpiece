@@ -116,14 +116,14 @@ export async function startFakeHost({ voiceRunning = true } = {}) {
       await following;
       await new Promise((resolve) => setTimeout(resolve, 50)); // the stream is registered
     },
-    /** Someone finished saying something. */
-    say: (role: 'user' | 'assistant', text: string) =>
-      log.log('turn', { role, text, interrupted: false }),
+    /** Someone finished saying something. `delegated` is the part of it already handed over. */
+    say: (role: 'user' | 'assistant', text: string, delegated?: string) =>
+      log.log('turn', { role, text, interrupted: false, ...(delegated ? { delegated } : {}) }),
     /** Someone is in the middle of saying something. */
     saying: (role: 'user' | 'assistant', text: string) => log.log('turn.partial', { role, text }),
     /** The voice hands the user's words to the session. Resolves with what the voice is told to say. */
-    request: (text: string, kind: 'request' | 'continued' = 'request') =>
-      bridge.handleSpeech(text, kind),
+    request: (text: string, kind: 'request' | 'continued' = 'request', covers: string[] = []) =>
+      bridge.handleSpeech(text, kind, covers),
     close: async () => {
       await host.emit('session_shutdown');
       bridge.dispose();

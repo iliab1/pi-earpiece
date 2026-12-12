@@ -54,7 +54,7 @@ export class Requests {
         resolve();
       };
     });
-    this.conversation.requested(request.text);
+    this.conversation.requested(request.covers);
     // A run that is going has no start to hang the conversation on: steer it in.
     const said = wasBusy ? this.conversation.take() : '';
     if (said) pi.sendMessage(spoken(said), { deliverAs: 'steer' });

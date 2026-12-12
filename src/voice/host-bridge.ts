@@ -18,8 +18,16 @@ export class HostBridge {
     this.timeoutMs = opts.timeoutMs ?? 4000;
   }
 
-  /** Pass the user's words to the host session. Resolves with what the voice should say. */
-  handleSpeech(text: string, kind: 'request' | 'continued'): Promise<string> {
+  /**
+   * Pass the user's words to the host session. Resolves with what the voice should say.
+   * `covers` are the finished utterances these words came from: the extension drops
+   * them from the spoken conversation instead of guessing which words it already has.
+   */
+  handleSpeech(
+    text: string,
+    kind: 'request' | 'continued',
+    covers: string[] = [],
+  ): Promise<string> {
     const id = randomUUID();
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
@@ -30,7 +38,7 @@ export class HostBridge {
         clearTimeout(timer);
         resolve(reply);
       });
-      this.log.log('host.request', { id, kind, text });
+      this.log.log('host.request', { id, kind, text, covers });
     });
   }
 

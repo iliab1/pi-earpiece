@@ -53,8 +53,8 @@ export interface VoiceEvents {
   // Voice
   'user.state': { from: UserState; to: UserState };
   'agent.state': { from: AgentState; to: AgentState };
-  /** A finished utterance. */
-  turn: { role: string; text: string; interrupted: boolean };
+  /** A finished utterance. `delegated` is the leading part of it the voice already handed to the session. */
+  turn: { role: string; text: string; interrupted: boolean; delegated?: string | undefined };
   /** Live transcript while someone is still speaking. Not written to the log file. */
   'turn.partial': { role: 'user' | 'assistant'; text: string };
   'input.typed': { mode: InputMode; text: string; truncated: boolean };
@@ -78,6 +78,8 @@ export interface VoiceEvents {
     /** `request`: GPT-Live asked for work. `continued`: more words about the same request. */
     kind: 'request' | 'continued';
     text: string;
+    /** The finished utterances these words came from, verbatim, so the extension can leave them out of the conversation it passes on. */
+    covers: string[];
   };
 
   // Announcer

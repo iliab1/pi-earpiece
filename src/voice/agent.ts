@@ -37,7 +37,7 @@ export class VoiceAgent extends voice.Agent {
   // Words GPT-Live heard but didn't delegate. Passed on only just after a request,
   // so small talk stays with the voice.
   private lastDelegation = 0;
-  private leftover = new LeftoverSpeech((text) => void this.forwardLeftover(text));
+  private leftover = new LeftoverSpeech((parts) => void this.forwardLeftover(parts));
   private announcer = new Announcer(
     (text) => {
       console.log(`[announce] ${text.slice(0, 160)}`);
@@ -141,12 +141,16 @@ export class VoiceAgent extends voice.Agent {
     this.session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (e) => {
       if (e.item.type !== 'message') return;
       const item = e.item;
+      const text = item.textContent ?? '';
+      // The part of it a delegation already carried: the host session has those words
+      // as a request of its own, so the extension leaves them out of the conversation.
+      const delegated = item.role === 'user' ? this.leftover.userTurn(text) : '';
       this.log.log('turn', {
         role: item.role,
-        text: item.textContent ?? '',
+        text,
         interrupted: item.interrupted,
+        ...(delegated ? { delegated } : {}),
       });
-      if (item.role === 'user') this.leftover.userTurn(item.textContent ?? '');
     });
     this.session.on(voice.AgentSessionEventTypes.Error, (e) => {
       // The event wraps the real Error: { type, label, error, recoverable }.
@@ -174,18 +178,19 @@ export class VoiceAgent extends voice.Agent {
   }
 
   /** Pass on what the user said but GPT-Live never delegated, without saying anything. */
-  private async forwardLeftover(text: string) {
+  private async forwardLeftover(parts: string[]) {
     if (!aroundCodingWork(Date.now() - this.lastDelegation)) return;
+    const text = parts.join(' ');
     console.log(`[leftover] "${text}"`);
     this.log.log('delegation.leftover', { text });
-    await this.host.handleSpeech(text, 'continued');
+    await this.host.handleSpeech(text, 'continued', parts);
   }
 
   private async delegate(d: openai.realtime.GPTLiveDelegation) {
     // GPT-Live can delegate mid-sentence: send the turns since the last hand-over too.
     const earlier = this.leftover.delegated(d.pendingTranscript);
     this.lastDelegation = Date.now();
-    const said = [earlier, d.pendingTranscript]
+    const said = [...earlier, d.pendingTranscript]
       .map((s) => s.trim())
       .filter(Boolean)
       .join(' ');
@@ -204,7 +209,7 @@ export class VoiceAgent extends voice.Agent {
     console.log(`[delegation] ${d.id}: "${said}"`);
     this.log.log('delegation.start', { id: d.id, pendingTranscript: d.pendingTranscript });
     try {
-      const reply = await this.host.handleSpeech(said, 'request');
+      const reply = await this.host.handleSpeech(said, 'request', earlier);
       this.log.log('delegation.end', { id: d.id, ms: Date.now() - t0, reply });
       answer(reply || 'Done.');
     } catch (err) {

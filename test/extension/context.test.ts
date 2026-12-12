@@ -10,11 +10,9 @@ import { type FakeHost, startFakeHost } from '../helpers/fake-host.ts';
 const SAID = 'Said in the voice conversation since your last message';
 
 describe('Conversation: what the session is told', () => {
-  let now: number;
   let conversation: Conversation;
   beforeEach(() => {
-    now = 100_000;
-    conversation = new Conversation(() => now);
+    conversation = new Conversation();
   });
 
   it('has nothing to tell before anything is said', () => {
@@ -47,30 +45,47 @@ describe('Conversation: what the session is told', () => {
   });
 
   it('explains voice on a first request even if nothing else was said', () => {
-    conversation.requested('fix the bug');
+    conversation.requested(['fix the bug']);
     expect(conversation.take()).toMatch(/^The user is talking.*plain words\.$/);
   });
 
-  it('leaves out the words of the request, whether heard before it or just after', () => {
+  it('leaves out the utterances the request carried, heard before it or just after', () => {
     conversation.add('user', ' Hey');
     conversation.add('user', ' Yeah,');
-    conversation.requested('Yeah, do that');
-    now += 1000;
-    conversation.add('user', ' do that');
+    conversation.requested([' Yeah,']);
+    conversation.add('user', ' do that', ' do that');
     expect(conversation.take()).toMatch(/\nUser: Hey$/);
   });
 
+  it('keeps the rest of an utterance the request only half carried', () => {
+    conversation.add('user', 'Fix the tags, but keep the API', 'Fix the tags');
+    expect(conversation.take()).toMatch(/\nUser: but keep the API$/);
+  });
+
   it('keeps the same words when they are said again later', () => {
-    conversation.requested('Yeah, do that');
+    conversation.requested(['Yeah, do that']);
     conversation.take();
-    now += 60_000;
     conversation.add('user', 'do that');
     expect(conversation.take()).toMatch(/\nUser: do that$/);
   });
 
-  it('does not mistake part of a word for the request', () => {
+  it('leaves out the rest of a half-carried utterance once that is passed on too', () => {
+    conversation.add('user', 'Fix the tags, but keep the API', 'Fix the tags');
+    conversation.requested(['but keep the API']);
+    expect(conversation.take()).not.toMatch(/keep the API/);
+  });
+
+  it('leaves out only what the user said, and only as often as it was carried', () => {
+    conversation.add('user', 'Yes.');
+    conversation.add('assistant', 'Yes.');
+    conversation.add('user', 'Yes.');
+    conversation.requested(['Yes.']);
+    expect(conversation.take()).toMatch(/\nUser: Yes\.\nVoice assistant: Yes\.$/);
+  });
+
+  it('keeps words a request did not carry, however alike they are', () => {
     conversation.add('user', 'um');
-    conversation.requested('sum the totals');
+    conversation.requested(['sum the totals']);
     expect(conversation.take()).toMatch(/\nUser: um$/);
   });
 
@@ -197,7 +212,7 @@ describe('context shared while voice is on', () => {
     host.say('assistant', ' Want me to start with the tests?');
     host.say('user', ' Yeah,');
     await heardByExtension(2);
-    void host.request('Yeah, do that');
+    void host.request('Yeah, do that', 'request', [' Yeah,']);
     await vi.waitFor(() => expect(host.sendUserMessage).toHaveBeenCalled());
     expect(await runStarts('🎤 Yeah, do that')).toMatch(
       /\nVoice assistant: Want me to start with the tests\?$/,

@@ -101,4 +101,5 @@ Everything is in `~/.pi-earpiece/` (or `PI_EARPIECE_HOME`):
 - A new event or API route goes in `src/shared/protocol.ts` first, so both sides are typed against it.
 - The voice process waits 4 s for an answer to a request, so the extension answers within 2 s and reports how the run went later.
 - A stopped `VoiceProcess` delivers no events and sends no commands, so nothing downstream has to ask which process an event came from.
+- Which spoken words the session already has is recorded in one place, `voice/leftover-speech.ts`, and named on the way out (`turn.delegated`, `host.request.covers`). The extension leaves out exactly those, instead of matching the text again.
 - A live voice conversation costs money. Test the extension against the real API with a stand-in voice (`test/helpers/fake-host.ts`).

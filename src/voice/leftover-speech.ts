@@ -5,6 +5,11 @@
 // The words it didn't pass on are then lost, constraints included. This tracks the
 // user's turns since the last delegation and, once the user has been quiet for a
 // moment, hands over whatever no delegation covered.
+//
+// It is also the one place that knows which spoken words have already reached the
+// session: `userTurn` reports the part of a turn a delegation carried, and
+// `delegated` names the turns a hand-over takes with it. Both travel to the
+// extension (`turn.delegated`, `host.request.covers`), so it never has to guess.
 
 /** Timers, replaceable so a recorded session can be replayed on its own clock. */
 export interface Timers {
@@ -35,21 +40,31 @@ export class LeftoverSpeech {
   private userSpeaking = false;
   private timer: unknown;
   private timers: Timers;
-  private forward: (text: string) => void;
+  private forward: (parts: string[]) => void;
   private quietMs: number;
 
-  constructor(forward: (text: string) => void, opts: { quietMs?: number; timers?: Timers } = {}) {
+  /** `forward` receives the utterances no delegation carried, in the order they were said. */
+  constructor(
+    forward: (parts: string[]) => void,
+    opts: { quietMs?: number; timers?: Timers } = {},
+  ) {
     this.forward = forward;
     this.quietMs = opts.quietMs ?? 2500;
     this.timers = opts.timers ?? realTimers;
   }
 
-  /** A finished user turn (or part of one). */
-  userTurn(text: string) {
+  /**
+   * A finished user turn (or part of one). Returns the leading part of it the last
+   * delegation already carried, which the host session therefore has.
+   */
+  userTurn(text: string): string {
     const rest = this.uncovered(text);
-    if (!norm(rest)) return;
-    this.parts.push(rest.trim());
-    this.arm();
+    // "Fix the tags" / ", but keep the API": the comma belongs to neither half.
+    if (norm(rest)) {
+      this.parts.push(rest.replace(/^[^\p{L}\p{N}]+/u, '').trim());
+      this.arm();
+    }
+    return text.slice(0, text.length - rest.length);
   }
 
   setUserState(state: string) {
@@ -62,9 +77,9 @@ export class LeftoverSpeech {
    * A delegation was made: it carries every turn so far, plus `pendingTranscript`.
    * Returns the turns collected since the last hand-over, which this one now covers.
    */
-  delegated(pendingTranscript: string): string {
+  delegated(pendingTranscript: string): string[] {
     this.timers.clear(this.timer);
-    const collected = this.parts.join(' ');
+    const collected = this.parts;
     this.parts = [];
     this.covered = norm(pendingTranscript);
     return collected;
@@ -78,9 +93,9 @@ export class LeftoverSpeech {
     this.timers.clear(this.timer);
     if (!this.parts.length || this.userSpeaking) return;
     this.timer = this.timers.set(() => {
-      const text = this.parts.join(' ');
+      const parts = this.parts;
       this.parts = [];
-      this.forward(text);
+      this.forward(parts);
     }, this.quietMs);
   }
 

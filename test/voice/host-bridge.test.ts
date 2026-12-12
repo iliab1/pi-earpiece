@@ -8,9 +8,13 @@ describe('HostBridge', () => {
   it('publishes the spoken words as an event and resolves with the extension’s reply', async () => {
     const log = quietLog();
     const host = new HostBridge(log);
-    const reply = host.handleSpeech('fix the refund bug', 'request');
+    const reply = host.handleSpeech('fix the refund bug', 'request', ['fix the refund bug']);
     const entry = log.entries.find((e) => e.type === 'host.request')!;
-    expect(entry).toMatchObject({ kind: 'request', text: 'fix the refund bug' });
+    expect(entry).toMatchObject({
+      kind: 'request',
+      text: 'fix the refund bug',
+      covers: ['fix the refund bug'],
+    });
     expect(host.reply(String(entry.id), 'Passed along.')).toBe(true);
     expect(await reply).toBe('Passed along.');
   });

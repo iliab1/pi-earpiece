@@ -7,7 +7,7 @@ describe('LeftoverSpeech: words the voice model heard but did not hand over', ()
   beforeEach(() => {
     vi.useFakeTimers();
     sent = [];
-    speech = new LeftoverSpeech((t) => sent.push(t), { quietMs: 2500 });
+    speech = new LeftoverSpeech((parts) => sent.push(parts.join(' ')), { quietMs: 2500 });
   });
   afterEach(() => {
     speech.dispose();
@@ -29,13 +29,21 @@ describe('LeftoverSpeech: words the voice model heard but did not hand over', ()
 
   it('passes on only the part the hand-over did not carry', () => {
     speech.delegated('fix the tags');
-    speech.userTurn('Fix the tags, but keep the API');
+    // and reports the part it did, so the extension knows the session has it
+    expect(speech.userTurn('Fix the tags, but keep the API')).toBe('Fix the tags');
     vi.advanceTimersByTime(3000);
-    expect(sent).toEqual([', but keep the API']);
+    expect(sent).toEqual(['but keep the API']);
+  });
+
+  it('names the turns a hand-over takes with it', () => {
+    speech.userTurn('Fix the refund bug.');
+    speech.userTurn('The one on partial orders.');
+    expect(speech.delegated('')).toEqual(['Fix the refund bug.', 'The one on partial orders.']);
+    expect(speech.delegated('')).toEqual([]);
   });
 
   it('passes on nothing when the hand-over carried everything', () => {
-    speech.userTurn('Fix the refund bug.');
+    expect(speech.userTurn('Fix the refund bug.')).toBe('');
     speech.delegated('');
     vi.advanceTimersByTime(10_000);
     expect(sent).toEqual([]);
