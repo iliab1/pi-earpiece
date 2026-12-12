@@ -41,9 +41,14 @@ describe('a spoken request', () => {
     expect(host.sendUserMessage).toHaveBeenLastCalledWith('🎤 next thing', undefined);
   });
 
-  it('is answered within the voice process’s 4 s even if the run is slow to start', async () => {
+  it('says only that it was sent when the session has not picked it up in time', async () => {
     host.sendUserMessage.mockReturnValue(new Promise(() => {}));
-    expect(await host.request('fix it')).toMatch(/Passed that to the session/);
+    const asked = Date.now();
+    expect(await host.request('fix it')).toBe(
+      "Sent that to the session, but it hasn't picked it up yet.",
+    );
+    // still within the 4 s the voice process waits
+    expect(Date.now() - asked).toBeLessThan(3500);
   });
 });
 

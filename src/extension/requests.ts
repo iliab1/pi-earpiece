@@ -19,6 +19,15 @@ const refused = (err: unknown) =>
 /** Calls the API of the voice process a request came from. */
 type Post = (path: string, body: unknown) => unknown;
 
+/** How far a request got before the voice had to be answered. */
+type Outcome =
+  /** The host took the message (Pi returns at once; omp only when the run ends). */
+  | 'taken'
+  /** A run started on it. */
+  | 'started'
+  /** Neither happened within ACCEPT_MS: it was sent, and that is all we know. */
+  | 'waiting';
+
 export class Requests {
   private busy = false;
   private onRunStart: (() => void) | undefined;
@@ -48,10 +57,11 @@ export class Requests {
     const reply = (text: string) => void post('/host/reply', { id: request.id, reply: text });
 
     let started = false;
-    const runStarted = new Promise<void>((resolve) => {
+    // Promise.withResolvers needs a newer lib than this code is compiled against.
+    const runStarted = new Promise<'started'>((resolve) => {
       this.onRunStart = () => {
         started = true;
-        resolve();
+        resolve('started');
       };
     });
     this.conversation.requested(request.covers);
@@ -63,16 +73,25 @@ export class Requests {
     // the message, but otherwise resolves only when the whole run has ended.
     const sent = (async () =>
       pi.sendUserMessage(`🎤 ${request.text}`, wasBusy ? { deliverAs: 'steer' } : undefined))();
+    let outcome: Outcome;
     try {
       // So don't wait for `sent` alone: the voice needs its answer within seconds.
-      await Promise.race([sent, runStarted, sleep(ACCEPT_MS)]);
+      outcome = await Promise.race([
+        sent.then(() => 'taken' as const),
+        runStarted,
+        sleep(ACCEPT_MS).then(() => 'waiting' as const),
+      ]);
     } catch (err) {
       return reply(refused(err));
     }
+    // A steer has no run of its own to start, and omp's promise stays pending until the
+    // run it steered ends: nothing was refused, so it was taken.
     reply(
       wasBusy
         ? 'Passed that along. The session is in the middle of something and will take it into account.'
-        : 'Passed that to the session. It is starting on it now.',
+        : outcome === 'waiting'
+          ? "Sent that to the session, but it hasn't picked it up yet."
+          : 'Passed that to the session. It is starting on it now.',
     );
     // Refused after all. Once a run has started, the end of the run reports how it went.
     sent.catch((err) => {
