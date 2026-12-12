@@ -146,7 +146,26 @@ export function runOutcome(messages: RunMessage[] = []): string {
     return `Tell the user the coding session hit an error and stopped, and say briefly what it was: ${(last.errorMessage ?? 'unknown error').slice(0, 300)}`;
   }
   const said = lastAssistantText(messages);
-  return said
-    ? `Tell the user, briefly and in your own words, what the coding session just reported: ${said.slice(0, SPOKEN_LIMIT)}`
-    : '';
+  if (!said) return '';
+  const end = ending(said, SPOKEN_LIMIT);
+  return `Tell the user, briefly and in your own words, what the coding session just reported${
+    end === said
+      ? ''
+      : ' (this is the end of a longer message; say nothing about the part you were not given)'
+  }: ${end}`;
+}
+
+/**
+ * The last `limit` characters of a message, starting where a paragraph, a line or a
+ * sentence starts if one does early enough. A run's last message ends with its
+ * conclusion, so the end is the part worth saying.
+ */
+function ending(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const tail = text.slice(-limit);
+  for (const boundary of [/\n\s*\n/, /\n/, /[.!?]\s/, /\s/]) {
+    const at = boundary.exec(tail);
+    if (at && at.index < limit / 2) return tail.slice(at.index + at[0].length).trimStart();
+  }
+  return tail;
 }

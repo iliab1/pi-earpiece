@@ -158,6 +158,18 @@ describe('runOutcome: what the voice is told when a run ends', () => {
     const outcome = runOutcome([{ role: 'assistant', content: 'x'.repeat(5000) }]);
     expect(outcome.length).toBeLessThan(1200);
   });
+
+  it('passes on the end of a long report, where the conclusion is', () => {
+    const report = `${'I looked at a file. '.repeat(200)}\n\nTwo findings. Both are fixed.`;
+    const outcome = runOutcome([{ role: 'assistant', content: report }]);
+    expect(outcome).toMatch(/Two findings\. Both are fixed\.$/);
+    expect(outcome).toMatch(/the end of a longer message/);
+  });
+
+  it('starts the part it passes on at a paragraph, not mid-word', () => {
+    const report = `${'x'.repeat(3000)}\n\nFirst.\n\n${'Then more. '.repeat(60)}`;
+    expect(runOutcome([{ role: 'assistant', content: report }])).toMatch(/: (First|Then more)\./);
+  });
 });
 
 describe('lastAssistantText', () => {

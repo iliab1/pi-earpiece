@@ -9,7 +9,7 @@
 - Sounds the transcript marks, like "[cry]" or "[laughs]", are left out of what is shown and of what the session gets.
 - The session gets the spoken conversation, both sides, with your next request or typed message, so it can follow "yeah, do that".
 - The voice knows what the session was doing when you turn it on, and what you type while it is on.
-- The voice tells you what a run reported, or that it failed.
+- The voice tells you what a run reported, or that it failed. Of a long report it is given the end, where the conclusion is.
 - If OpenAI refuses the voice session (no credit, a bad key), you see why and voice turns off.
 - `/voice settings` chooses the voice and the model, and saves your OpenAI API key.
 - Voice shuts down if Pi or omp crashes, instead of leaving the microphone on.
