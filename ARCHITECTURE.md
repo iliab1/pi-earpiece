@@ -1,0 +1,103 @@
+# Architecture
+
+pi-earpiece lets you talk to the Pi or omp session you already have open. This page says what the parts are, why they are split the way they are, and where to look to change something.
+
+## Two programs
+
+```
+┌─ Pi or omp (your terminal) ───────────┐        ┌─ voice process ───────────────────┐
+│                                       │        │  started by `lk agent console`    │
+│  your coding session                  │        │                                   │
+│        ▲                              │ events │  GPT-Live (OpenAI's voice model)  │
+│        │ messages                     │◀───────│  microphone, speakers,            │
+│  the extension                        │───────▶│  echo cancellation (LiveKit)      │
+│  src/index.ts, src/extension/         │  API   │  src/voice/                       │
+└───────────────────────────────────────┘        └───────────────────────────────────┘
+              both read src/shared/: the API, the events, paths, settings
+```
+
+- **The extension** runs inside Pi's (Node) or omp's (Bun) own process. Code there can't bring dependencies, so it imports none; Pi's types are imported as types only.
+- **The voice process** needs LiveKit and has to run under the LiveKit CLI (`lk`), which owns the microphone and speakers. `/voice` starts it as a child process and stops it again. It is the only code that imports LiveKit.
+- **`src/shared/`** is what the two agree on. It has no dependencies, because the extension loads it too.
+
+They talk over a local API on 127.0.0.1, protected by a token. While voice is on, the voice process writes its port and token to `~/.pi-earpiece/voice.json`, which is how the extension finds it.
+
+## What happens when
+
+| When                           | What happens                                                                                                      | Where                                                            |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| You type `/voice`              | The extension starts the voice process and follows its event stream.                                              | `extension/command.ts`, `index.ts`, `extension/voice-process.ts` |
+| Voice starts                   | The voice is told the project and the session's last few messages.                                                | `sessionBrief` in `extension/context.ts`                         |
+| Anyone speaks                  | `turn.partial` and `turn` events; the words appear above the prompt.                                              | `extension/transcript.ts`                                        |
+| You ask for coding work        | GPT-Live hands your words over. The voice process sends a `host.request` event and waits up to 4 s for an answer. | `voice/agent.ts`, `voice/host-bridge.ts`                         |
+|                                | The extension sends your words to the session as a 🎤 message and answers with what the voice should say.         | `extension/requests.ts`                                          |
+| A run starts (spoken or typed) | The session is given everything said by voice since its last run, both sides. The voice is told what you typed.   | `Conversation` in `extension/context.ts`, `index.ts`             |
+| A run ends                     | The extension posts the session's last message to `/announce`; the voice tells you at the next pause.             | `runOutcome` in `extension/context.ts`, `voice/announcer.ts`     |
+| You press Option+S             | The microphone is muted or unmuted.                                                                               | `extension/command.ts`, `index.ts`                               |
+| OpenAI refuses the session     | A `voice.error` event; you see the reason, and voice turns off if retrying can't help.                            | `voice/agent.ts`, `index.ts`                                     |
+| Pi or omp dies                 | The voice process notices and shuts itself and `lk` down.                                                         | `voice/watchdog.ts`                                              |
+
+## Files
+
+```
+src/
+  index.ts              the extension's entry: turns voice on and off, sends each event to the right piece
+
+  extension/            runs inside Pi or omp; imports no dependency
+    command.ts          /voice, its options and the mute key: what the user can type or press
+    settings-menu.ts    /voice settings: voice, model, OpenAI key
+    voice-process.ts    starts and stops the voice process, follows its events, calls its API
+    requests.ts         a spoken request -> a message to the session, and the answer back
+    context.ts          what each side is told about the other
+    transcript.ts       the lines above the prompt
+
+  voice/                the voice process; the only code that imports LiveKit
+    main.ts             entry run by `lk`: starts the voice session, the API and the watchdog
+    agent.ts            the GPT-Live persona, hand-overs to the session, live transcript
+    announcer.ts        holds news until there is a pause in the conversation
+    leftover-speech.ts  words GPT-Live heard but did not hand over
+    host-bridge.ts      sends a request to the extension and waits for its answer
+    api-server.ts       the local API
+    event-log.ts        the record of one voice conversation: a file, and the /events stream
+    watchdog.ts         shuts down if Pi or omp dies
+    env.ts              loads the OpenAI key from ~/.pi-earpiece/.env
+
+  shared/               what both sides agree on; no dependencies
+    protocol.ts         the API routes and every event, with its fields
+    paths.ts            where files live
+    settings.ts         voice, model and the OpenAI key: reading and saving
+
+test/                   vitest; laid out like src/, one file per module
+  helpers/fake-host.ts  the extension loaded into a stand-in Pi or omp, with the real voice API
+                        and a voice that only records what it is asked to do
+  helpers/home.ts       an empty ~/.pi-earpiece for a test
+```
+
+## Words used here
+
+- **Session:** your coding session in Pi or omp. It does the coding work.
+- **Voice:** GPT-Live, the model you talk to. It handles the conversation and hands coding work to the session.
+- **Voice process:** the program in `src/voice/` that runs the voice.
+- **Request:** something you said that the voice handed to the session. It shows in the session as a message starting with 🎤.
+- **Event:** something the voice process reports, such as a finished sentence (`turn`). All of them are listed in `src/shared/protocol.ts`.
+- **Run:** one stretch of work by the session, from a message to its final answer.
+
+## Files on your machine
+
+Everything is in `~/.pi-earpiece/` (or `PI_EARPIECE_HOME`):
+
+| File            | What it is                                                                  |
+| --------------- | --------------------------------------------------------------------------- |
+| `.env`          | Your OpenAI key, readable only by you                                       |
+| `settings.json` | The voice and model you chose                                               |
+| `voice.json`    | The running voice process's port and token; removed when voice turns off    |
+| `voice.log`     | Everything the voice process and `lk` print; look here if voice won't start |
+| `sessions/`     | One event log per voice conversation, both sides, as plain text             |
+
+## Rules that keep it working
+
+- Nothing in `src/index.ts`, `src/extension/` or `src/shared/` imports a dependency.
+- Only `src/voice/` imports LiveKit.
+- A new event or API route goes in `src/shared/protocol.ts` first, so both sides are typed against it.
+- The voice process waits 4 s for an answer to a request, so the extension answers within 2 s and reports how the run went later.
+- A live voice conversation costs money. Test the extension against the real API with a stand-in voice (`test/helpers/fake-host.ts`).

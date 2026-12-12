@@ -1,0 +1,68 @@
+{
+  "name": "pi-earpiece",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Talk to your Pi or omp session: full-duplex voice for the coding agent you already have open.",
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "voice",
+    "omp"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iliab1/pi-earpiece.git"
+  },
+  "homepage": "https://github.com/iliab1/pi-earpiece#readme",
+  "bugs": "https://github.com/iliab1/pi-earpiece/issues",
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "files": [
+    "src",
+    "README.md",
+    "ARCHITECTURE.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest --run",
+    "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "prepare": "husky || true"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@livekit/agents": "1.11.1",
+    "@livekit/agents-plugin-openai": "1.11.1",
+    "@livekit/agents-plugin-silero": "1.11.1",
+    "@livekit/rtc-node": "0.13.35",
+    "dotenv": "17.4.2"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
+    "@earendil-works/pi-coding-agent": "1.9.1",
+    "@eslint/js": "9.39.5",
+    "@trivago/prettier-plugin-sort-imports": "5.2.2",
+    "@types/node": "24.19.4",
+    "eslint": "9.39.5",
+    "globals": "16.5.0",
+    "husky": "9.1.7",
+    "jiti": "2.7.0",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "4.1.12"
+  }
+}

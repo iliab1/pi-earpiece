@@ -1,0 +1,95 @@
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type FakeHost, startFakeHost } from '../helpers/fake-host.ts';
+
+let host: FakeHost;
+const saved = () => JSON.parse(readFileSync(host.settingsFile, 'utf8')) as unknown;
+
+beforeEach(async () => {
+  host = await startFakeHost();
+});
+afterEach(() => host.close());
+
+describe('/voice settings: voice and model', () => {
+  it('saves a voice picked from the list and a model typed under Other', async () => {
+    host.ui.answers = ['Voice', 'vesper', 'Model', 'Other', ' gpt-live-2 ', 'Done'];
+    await host.command('settings');
+    expect(saved()).toEqual({ voice: 'vesper', model: 'gpt-live-2' });
+    expect(host.ui.shown.at(-1)).toEqual([
+      'Voice: vesper',
+      'Model: gpt-live-2',
+      'OpenAI API key: not set',
+      'Done',
+    ]);
+    expect(host.ui.notices).toEqual(['Saved.']);
+  });
+
+  it('marks the voice in use in the list', async () => {
+    host.ui.answers = ['Voice'];
+    await host.command('settings');
+    expect(host.ui.shown[1]).toContain('marin (default) ✓');
+  });
+
+  it('says to turn voice off and on when it is running', async () => {
+    await host.command('on');
+    host.ui.answers = ['Voice', 'halo', 'Done'];
+    await host.command('settings');
+    expect(host.ui.notices.at(-1)).toBe('Saved. Turn voice off and on with /voice to use it.');
+  });
+
+  it('saves nothing and says nothing when every menu is dismissed', async () => {
+    await host.command('settings');
+    host.ui.answers = ['Voice']; // then dismiss the list, then the menu
+    await host.command('settings');
+    expect(() => readFileSync(host.settingsFile)).toThrow(/ENOENT/);
+    expect(host.ui.notices).toEqual([]);
+  });
+
+  it('shows a setting that an environment variable sets, and does not change it', async () => {
+    vi.stubEnv('PI_EARPIECE_VOICE', 'halo');
+    host.ui.answers = ['Voice'];
+    await host.command('settings');
+    expect(host.ui.shown[0]![0]).toBe('Voice: halo (set by PI_EARPIECE_VOICE)');
+    expect(host.ui.notices).toEqual([
+      'Voice is set by PI_EARPIECE_VOICE. Unset it to choose here.',
+    ]);
+    expect(() => readFileSync(host.settingsFile)).toThrow(/ENOENT/);
+  });
+
+  it('reports a broken settings file and leaves it alone', async () => {
+    writeFileSync(host.settingsFile, '{"voice":');
+    await host.command('settings');
+    expect(host.ui.notices).toEqual([expect.stringMatching(/settings\.json is not valid/)]);
+    expect(readFileSync(host.settingsFile, 'utf8')).toBe('{"voice":');
+  });
+});
+
+describe('/voice settings: the OpenAI key', () => {
+  it('saves a pasted key to a private file and never shows it', async () => {
+    host.ui.answers = ['OpenAI', ' sk-new_1-x ', 'Done'];
+    await host.command('settings');
+    expect(readFileSync(host.envFile, 'utf8')).toBe('OPENAI_API_KEY=sk-new_1-x\n');
+    expect(statSync(host.envFile).mode & 0o777).toBe(0o600);
+    expect(host.ui.shown.at(-1)).toContain('OpenAI API key: saved');
+    expect(host.ui.notices).toEqual(['Saved.']);
+    expect(JSON.stringify([host.ui.shown, host.ui.notices])).not.toContain('sk-');
+  });
+
+  it('refuses something that is not a key', async () => {
+    host.ui.answers = ['OpenAI', 'hello there', 'Done'];
+    await host.command('settings');
+    expect(() => readFileSync(host.envFile)).toThrow(/ENOENT/);
+    expect(host.ui.notices).toEqual([expect.stringMatching(/doesn't look like an OpenAI API key/)]);
+  });
+
+  it('leaves a key that the environment sets alone', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'sk-env');
+    host.ui.answers = ['OpenAI'];
+    await host.command('settings');
+    expect(host.ui.shown[0]).toContain('OpenAI API key: set by OPENAI_API_KEY');
+    expect(host.ui.notices).toEqual([
+      'The key is set by OPENAI_API_KEY. Unset it to add one here.',
+    ]);
+    expect(() => readFileSync(host.envFile)).toThrow(/ENOENT/);
+  });
+});

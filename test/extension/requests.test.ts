@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type FakeHost, startFakeHost } from '../helpers/fake-host.ts';
+
+let host: FakeHost;
+beforeEach(async () => {
+  host = await startFakeHost();
+  await host.turnVoiceOn();
+});
+afterEach(() => host.close());
+
+describe('a spoken request', () => {
+  it('goes to the session as a 🎤 message, and the voice is told it was passed on', async () => {
+    expect(await host.request('fix it')).toBe(
+      'Passed that to the session. It is starting on it now.',
+    );
+    expect(host.sendUserMessage).toHaveBeenCalledWith('🎤 fix it', undefined);
+  });
+
+  it('is answered when the run starts, not when it ends (omp resolves only at the end)', async () => {
+    host.sendUserMessage.mockImplementation(() => {
+      setTimeout(() => void host.emit('agent_start'), 10);
+      return new Promise(() => {}); // a run that is still going
+    });
+    const asked = Date.now();
+    expect(await host.request('a long job')).toMatch(/starting on it now/);
+    expect(Date.now() - asked).toBeLessThan(1000);
+  });
+
+  it('steers a run that is already going', async () => {
+    await host.emit('agent_start');
+    expect(await host.request('and no commits', 'continued')).toMatch(/middle of something/);
+    expect(host.sendUserMessage).toHaveBeenLastCalledWith('🎤 and no commits', {
+      deliverAs: 'steer',
+    });
+  });
+
+  it('starts a new run once the last one has ended', async () => {
+    await host.emit('agent_start');
+    await host.emit('agent_end', { messages: [] });
+    await host.request('next thing');
+    expect(host.sendUserMessage).toHaveBeenLastCalledWith('🎤 next thing', undefined);
+  });
+
+  it('is answered within the voice process’s 4 s even if the run is slow to start', async () => {
+    host.sendUserMessage.mockReturnValue(new Promise(() => {}));
+    expect(await host.request('fix it')).toMatch(/Passed that to the session/);
+  });
+});
+
+describe('a request the session refuses', () => {
+  it('is reported to the voice straight away (Pi throws, omp rejects)', async () => {
+    host.sendUserMessage.mockRejectedValue(new Error('no model selected'));
+    expect(await host.request('fix it')).toBe(
+      "Tell the user the coding session couldn't take that: no model selected",
+    );
+    host.sendUserMessage.mockImplementation(() => {
+      throw new Error('session closed');
+    });
+    expect(await host.request('fix it')).toMatch(/couldn't take that: session closed/);
+    expect(host.voice.announced).toEqual([]);
+  });
+
+  it('is announced if the refusal comes after the voice was already answered', async () => {
+    let refuse!: (err: Error) => void;
+    host.sendUserMessage.mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    await host.request('fix it');
+    refuse(new Error('no model selected'));
+    await vi.waitFor(() =>
+      expect(host.voice.announced).toEqual([
+        "Tell the user the coding session couldn't take that: no model selected",
+      ]),
+    );
+  });
+});

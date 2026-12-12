@@ -1,0 +1,137 @@
+import { vi } from 'vitest';
+import type { InputMode } from '../../src/shared/protocol.ts';
+import { type ApiServer, startApiServer } from '../../src/voice/api-server.ts';
+import { EventLog } from '../../src/voice/event-log.ts';
+import { HostBridge } from '../../src/voice/host-bridge.ts';
+import { tempHome } from './home.ts';
+
+// The extension, loaded into a stand-in for Pi or omp. With `voiceRunning`, the real
+// voice API is running too, with a voice that only records what it is asked to do,
+// so `/voice` joins it and nothing is spoken or paid for.
+
+type Handler = (...args: never[]) => unknown;
+
+/** Stands in for GPT-Live behind the voice API. */
+export class FakeVoice {
+  ready = true;
+  /** Text given to the voice model, as "mode: text". */
+  heard: string[] = [];
+  mutes: boolean[] = [];
+  announced: string[] = [];
+  injectText(mode: InputMode, text: string) {
+    if (this.ready) this.heard.push(`${mode}: ${text}`);
+    return this.ready;
+  }
+  setMuted(muted: boolean) {
+    if (this.ready) this.mutes.push(muted);
+    return this.ready;
+  }
+  announce(text: string) {
+    this.announced.push(text);
+  }
+}
+
+/** The host's dialogs. Each `select` and `input` takes the next of `answers`. */
+export class FakeUI {
+  answers: string[] = [];
+  /** The options of each menu shown. */
+  shown: string[][] = [];
+  notices: string[] = [];
+  /** The lines above the prompt. */
+  widget: string[] | undefined;
+  status: string | undefined;
+  /** Picks the first option that starts with the next answer; no answer dismisses the menu. */
+  select = async (_title: string, options: string[]) => {
+    this.shown.push(options);
+    const answer = this.answers.shift();
+    return answer === undefined ? undefined : options.find((o) => o.startsWith(answer));
+  };
+  input = async () => this.answers.shift();
+  notify = (text: string) => void this.notices.push(text);
+  setWidget = (_key: string, lines?: string[]) => void (this.widget = lines);
+  setStatus = (_key: string, text?: string) => void (this.status = text);
+}
+
+export async function startFakeHost({ voiceRunning = true } = {}) {
+  const paths = tempHome();
+  const { default: piEarpiece } = await import('../../src/index.ts');
+
+  const ui = new FakeUI();
+  const handlers = new Map<string, Handler>();
+  const shortcuts = new Map<string, Handler>();
+  let command!: { handler: Handler; getArgumentCompletions: Handler };
+  const sendUserMessage = vi.fn<(text: string, options?: unknown) => unknown>();
+  const sendMessage = vi.fn<(message: { content: string }, options?: unknown) => void>();
+  /** The session's messages so far. */
+  const session: { role: string; content: unknown }[] = [];
+  const ctx = {
+    ui,
+    cwd: '/work/shop',
+    sessionManager: { getBranch: () => session.map((message) => ({ type: 'message', message })) },
+  };
+  const call = (handler: Handler | undefined, ...args: unknown[]) =>
+    (handler as ((...a: unknown[]) => unknown) | undefined)?.(...args);
+
+  piEarpiece({
+    on: (event: string, handler: Handler) => handlers.set(event, handler),
+    registerCommand: (_name: string, c: typeof command) => (command = c),
+    registerShortcut: (key: string, s: { handler: Handler }) => shortcuts.set(key, s.handler),
+    sendUserMessage,
+    sendMessage,
+  } as never);
+
+  const log = new EventLog({ write: false });
+  const bridge = new HostBridge(log);
+  const voice = new FakeVoice();
+  let api: ApiServer | undefined;
+  if (voiceRunning)
+    api = await startApiServer({ voice, host: bridge, log, infoPath: paths.voiceInfoFile });
+
+  const host = {
+    ...paths,
+    ui,
+    session,
+    sendUserMessage,
+    sendMessage,
+    /** The voice side: what it was asked to do, its event log, and its link to the extension. */
+    voice,
+    log,
+    bridge,
+    /** Type `/voice <args>`. */
+    command: async (args = '') => call(command.handler, args, ctx),
+    /** What the host suggests after `/voice <typed>`. */
+    suggestions: (typed: string) =>
+      (call(command.getArgumentCompletions, typed) as { value: string }[] | null)?.map(
+        (o) => o.value,
+      ),
+    pressKey: async (key: string) => call(shortcuts.get(key), ctx),
+    /** A session event, such as `agent_start`. Resolves with what the extension returned. */
+    emit: async (event: string, data: unknown = {}) => call(handlers.get(event), data, ctx),
+    /** `/voice on`, resolved once the extension is following the voice's events. */
+    turnVoiceOn: async () => {
+      const following = new Promise((resolve) =>
+        api!.server.on('request', (req) => req.url?.startsWith('/events') && resolve(0)),
+      );
+      await host.command('on');
+      await following;
+      await new Promise((resolve) => setTimeout(resolve, 50)); // the stream is registered
+    },
+    /** Someone finished saying something. */
+    say: (role: 'user' | 'assistant', text: string) =>
+      log.log('turn', { role, text, interrupted: false }),
+    /** Someone is in the middle of saying something. */
+    saying: (role: 'user' | 'assistant', text: string) => log.log('turn.partial', { role, text }),
+    /** The voice hands the user's words to the session. Resolves with what the voice is told to say. */
+    request: (text: string, kind: 'request' | 'continued' = 'request') =>
+      bridge.handleSpeech(text, kind),
+    close: async () => {
+      await host.emit('session_shutdown');
+      bridge.dispose();
+      await api?.close();
+      vi.unstubAllEnvs();
+    },
+  };
+  return host;
+}
+
+export type FakeHost = Awaited<ReturnType<typeof startFakeHost>>;

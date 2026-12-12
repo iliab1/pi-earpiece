@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.1.0
+
+- `/voice` turns on full-duplex voice for the open Pi or omp session; `/voice mute` and `/voice unmute` control the microphone.
+- Option+S (or Ctrl+]) mutes and unmutes the microphone.
+- Spoken requests go to the session in your own words and steer a run that is already going.
+- What you and the voice say is shown above the prompt as it is spoken. Requests passed to the session start with 🎤.
+- The session gets the spoken conversation, both sides, with your next request or typed message, so it can follow "yeah, do that".
+- The voice knows what the session was doing when you turn it on, and what you type while it is on.
+- The voice tells you what a run reported, or that it failed.
+- If OpenAI refuses the voice session (no credit, a bad key), you see why and voice turns off.
+- `/voice settings` chooses the voice and the model, and saves your OpenAI API key.
+- Voice shuts down if Pi or omp crashes, instead of leaving the microphone on.

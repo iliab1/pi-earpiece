@@ -1,0 +1,13 @@
+node_modules/
+dist/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# voice session recordings (contain your audio and transcripts)
+console-recordings/
+
+.DS_Store
+*.log

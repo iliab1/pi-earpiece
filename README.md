@@ -1,0 +1,88 @@
+# pi-earpiece
+
+Talk to the [Pi](https://github.com/earendil-works/pi) or omp session you already
+have open. The microphone stays on: you speak, your session gets the request as
+if you had typed it, and a voice tells you when the run ends. You can talk over it.
+
+Status: early. The link between the voice and the session is tested in both Pi and
+omp; spoken conversations through it have had only a first try.
+
+## Requirements
+
+- macOS
+- Node 24 or newer
+- The [LiveKit CLI](https://docs.livekit.io/home/cli/) (`lk`), which provides the microphone, speakers and echo cancellation
+- An OpenAI API key for the voice model. The voice model has no sign-in option; your session's own model and sign-in are whatever Pi or omp already use.
+
+Add the key with `/voice settings` once the extension is running (below). It is saved to `~/.pi-earpiece/.env`, readable only by you, and the menu never shows it. omp hides it as you paste it; Pi doesn't. If `OPENAI_API_KEY` is already set where you start Pi or omp, that one is used.
+
+## Run it from a checkout
+
+```bash
+pnpm install
+omp -e /path/to/pi-earpiece/src/index.ts
+# or: pi -e /path/to/pi-earpiece/src/index.ts
+```
+
+Then in the session:
+
+| Command           | What it does                                    |
+| ----------------- | ----------------------------------------------- |
+| `/voice`          | Turn voice on or off                            |
+| `/voice mute`     | Stop listening; it can still talk               |
+| `/voice unmute`   | Listen again                                    |
+| `/voice settings` | Choose the voice and model, add your OpenAI key |
+
+Option+S mutes and unmutes the microphone without typing a command; Ctrl+] does the same in terminals where Option doesn't act as Alt.
+
+While voice is on, the last few things you and the voice said are shown above the prompt. A message that starts with 🎤 is something you said that went to the session; small talk stays with the voice until the next run.
+
+The two share context. When a run starts, the session is given everything said by voice since the last one, both sides, as an "earpiece" message that is saved with the session. The voice is told what the session was doing when you turn voice on, what you type while it is on, and what each run reported (the first 1,000 characters of its last message).
+
+If voice fails to start, the reason is in `~/.pi-earpiece/voice.log`.
+
+## How it works
+
+```
+you speak -> voice process (GPT-Live) -> the extension -> a 🎤 message in your session
+run ends  -> the extension -> voice process -> you hear it at the next pause
+```
+
+There are two programs: the extension, which runs inside Pi or omp, and the voice process, which has the voice model, the microphone and the speakers. [ARCHITECTURE.md](ARCHITECTURE.md) explains the parts, what happens when, and what each file does.
+
+- **Your session is the brain.** Requests about coding work go to it in your own words. If a run is already going, they steer it.
+- **Failures are spoken too:** a run that ends in an error, or a session that can't take the message.
+
+## Settings
+
+`/voice settings` saves your choice of voice and model to `~/.pi-earpiece/settings.json`. It applies the next time you turn voice on.
+
+Environment variables win over it, including ones in `~/.pi-earpiece/.env` (the menu can't show a voice or model set there):
+
+| Variable                  | Default          | What it sets                             |
+| ------------------------- | ---------------- | ---------------------------------------- |
+| `OPENAI_API_KEY`          | none             | Key for the voice model                  |
+| `PI_EARPIECE_VOICE_MODEL` | `gpt-live-1.1`   | The realtime voice model                 |
+| `PI_EARPIECE_VOICE`       | `marin`          | The speaking voice                       |
+| `PI_EARPIECE_HOME`        | `~/.pi-earpiece` | Where the logs, settings and `.env` live |
+
+## Not done yet
+
+- Permission prompts from the session are not spoken.
+- Everything you say within a minute of a request is passed to the session as a request, small talk included.
+- Installing with `omp plugin install` or `pi install` is untested.
+- macOS only.
+
+## Development
+
+```bash
+pnpm install  # also sets up the git hooks
+pnpm check    # typecheck, lint, format check, tests
+pnpm format   # fix formatting
+```
+
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: …`, `fix: …`), with no `Co-Authored-By:` or "Generated with" lines. A git hook checks the message and runs `pnpm check` before each commit; CI checks both again.
+- The lint rules also enforce the boundaries in [ARCHITECTURE.md](ARCHITECTURE.md): the extension imports no dependency, and the extension and the voice process don't import each other.
+- The tests never start a real voice conversation. Those cost money, so try one by hand with `/voice`.
+
+pi-earpiece grew out of [earpiece](https://github.com/iliab1/earpiece), a standalone voice harness for coding agents, where the benchmark and research notes live.

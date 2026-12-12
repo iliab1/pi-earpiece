@@ -1,0 +1,68 @@
+import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { settingsMenu } from './settings-menu.ts';
+
+// The `/voice` command and the mute key: what the user can type or press.
+// What those do to the voice process is in ../index.ts.
+
+/** What the host suggests after `/voice `. */
+const OPTIONS = [
+  { value: 'on', label: 'on', description: 'Turn voice on' },
+  { value: 'off', label: 'off', description: 'Turn voice off' },
+  { value: 'mute', label: 'mute', description: 'Stop listening; it can still talk' },
+  { value: 'unmute', label: 'unmute', description: 'Listen again' },
+  { value: 'settings', label: 'settings', description: 'Voice, model and OpenAI API key' },
+];
+
+/** Keys that mute and unmute the microphone. Neither Pi nor omp uses them. */
+const MUTE_KEYS = ['alt+s', 'ctrl+]'];
+/** The one named in the status line. */
+export const MUTE_KEY = 'alt+s';
+
+/** What the command and the key can do. Each takes the context of the call, for its dialogs. */
+export interface VoiceControls {
+  isOn(): boolean;
+  start(ctx: ExtensionContext): Promise<void>;
+  stop(ctx: ExtensionContext): Promise<void>;
+  /** Mute, unmute, or (with no value) switch. */
+  setMuted(ctx: ExtensionContext, muted?: boolean): Promise<void>;
+}
+
+export function registerVoiceCommand(pi: ExtensionAPI, voice: VoiceControls) {
+  for (const key of MUTE_KEYS)
+    pi.registerShortcut?.(key as never, {
+      description: 'Mute or unmute the voice microphone',
+      handler: (ctx) => voice.setMuted(ctx),
+    });
+
+  pi.registerCommand('voice', {
+    description:
+      'Talk to this session by voice: /voice (on or off), /voice mute, /voice unmute, /voice settings',
+    getArgumentCompletions: (typed) => {
+      const matches = OPTIONS.filter((o) => o.value.startsWith(typed.trimStart().toLowerCase()));
+      return matches.length ? matches : null;
+    },
+    handler: async (args, ctx) => {
+      const arg = args.trim().toLowerCase();
+      if (arg === 'mute' || arg === 'unmute')
+        return void (await voice.setMuted(ctx, arg === 'mute'));
+      if (arg === 'settings') {
+        try {
+          if (!(await settingsMenu(ctx.ui))) return;
+        } catch (err) {
+          return ctx.ui.notify((err as Error).message, 'error');
+        }
+        return ctx.ui.notify(
+          voice.isOn() ? 'Saved. Turn voice off and on with /voice to use it.' : 'Saved.',
+          'info',
+        );
+      }
+      if (arg && arg !== 'on' && arg !== 'off')
+        return ctx.ui.notify(
+          'Use /voice, /voice mute, /voice unmute or /voice settings.',
+          'warning',
+        );
+      if (voice.isOn() && arg !== 'on') await voice.stop(ctx);
+      else if (!voice.isOn() && arg !== 'off') await voice.start(ctx);
+    },
+  });
+}

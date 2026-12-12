@@ -1,0 +1,140 @@
+// pi-earpiece: talk to the Pi or omp session you already have open.
+//
+// This is the extension's entry point. It turns voice on and off and connects the
+// pieces in ./extension to the session and to the voice process (./voice), which
+// has GPT-Live, the microphone and the speakers:
+//
+//   you speak     -> `host.request` event           -> a message to the session (requests.ts)
+//   anyone talks  -> `turn` and `turn.partial`      -> shown above the prompt (transcript.ts)
+//   a run starts  -> what was said since the last one goes into its context (context.ts)
+//   a run ends    -> POST /announce                 -> the voice tells you (context.ts)
+//
+// ARCHITECTURE.md has the whole picture. Nothing here or in ./extension and ./shared
+// may import a dependency: this code runs inside the host's process, Node for Pi
+// and Bun for omp.
+import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { MUTE_KEY, registerVoiceCommand } from './extension/command.ts';
+import { Conversation, type RunMessage, runOutcome, sessionBrief } from './extension/context.ts';
+import { Requests, spoken } from './extension/requests.ts';
+import { Transcript } from './extension/transcript.ts';
+import { VoiceProcess } from './extension/voice-process.ts';
+import { type StreamEntry, isEvent } from './shared/protocol.ts';
+import { getSetting } from './shared/settings.ts';
+
+/** Our status line and our lines above the prompt. */
+const KEY = 'earpiece';
+
+/** OpenAI errors that trying again won't fix. */
+const HOPELESS =
+  /credit_balance_exhausted|insufficient_quota|billing_hard_limit_reached|invalid_api_key|account_deactivated|forbidden|model_not_found/;
+
+export default function piEarpiece(pi: ExtensionAPI) {
+  let voice: VoiceProcess | undefined;
+  let muted = false;
+  let ui: ExtensionContext['ui'] | undefined;
+  const conversation = new Conversation();
+  const requests = new Requests(pi, conversation, (path, body) => voice?.post(path, body));
+
+  const status = (text: string | undefined) => ui?.setStatus?.(KEY, text);
+  const showMuted = () =>
+    status(muted ? `voice muted (${MUTE_KEY} to talk)` : `voice on (${MUTE_KEY} to mute)`);
+
+  const stop = async () => {
+    const running = voice;
+    voice = undefined;
+    ui?.setWidget?.(KEY, undefined);
+    status(undefined);
+    await running?.stop();
+  };
+
+  /** A voice process whose events go to the right piece. */
+  const connect = () => {
+    const transcript = new Transcript();
+    const reported = new Set<string>(); // it retries, and fails the same way each time
+    const connected = new VoiceProcess((entry: StreamEntry) => {
+      if (isEvent(entry, 'host.request')) void requests.handle(entry);
+      if (voice !== connected) return;
+      if (isEvent(entry, 'turn')) conversation.add(entry.role, entry.text);
+      if (transcript.add(entry)) ui?.setWidget?.(KEY, transcript.render());
+      if (isEvent(entry, 'voice.error') && !reported.has(entry.message)) {
+        reported.add(entry.message);
+        const hopeless = HOPELESS.test(entry.code);
+        ui?.notify?.(`${hopeless ? 'Voice stopped' : 'Voice problem'}: ${entry.message}`, 'error');
+        if (hopeless) void stop();
+      }
+    });
+    return connected;
+  };
+
+  const start = async (ctx: ExtensionContext) => {
+    const starting = connect();
+    status('voice starting…');
+    try {
+      // A broken settings file would stop the voice process: say so here.
+      getSetting('voice');
+      getSetting('model');
+      await starting.start();
+    } catch (err) {
+      await starting.stop();
+      status(undefined);
+      ui?.notify?.((err as Error).message, 'error');
+      return;
+    }
+    voice = starting;
+    muted = false;
+    conversation.voiceOn();
+    try {
+      const messages = ctx.sessionManager
+        .getBranch()
+        .map((e) => (e as { message?: RunMessage }).message)
+        .filter((m) => m !== undefined);
+      void starting.post('/input', { mode: 'background', text: sessionBrief(ctx.cwd, messages) });
+    } catch {
+      // no session to describe
+    }
+    showMuted();
+    ui?.notify?.('Voice on. Just talk.', 'info');
+  };
+
+  const setMuted = async (to = !muted) => {
+    if (!voice) return void ui?.notify?.('Voice is off. Turn it on with /voice.', 'warning');
+    const done = (await voice.post('/voice/mute', { muted: to })) as { ok?: boolean } | undefined;
+    if (!done?.ok) return void ui?.notify?.("Couldn't reach the microphone. Try again.", 'warning');
+    muted = to;
+    showMuted();
+  };
+
+  /** Dialogs go to the screen of whoever called last. */
+  const from = (ctx: ExtensionContext) => void (ui = ctx.ui ?? ui);
+  registerVoiceCommand(pi, {
+    isOn: () => voice !== undefined,
+    start: (ctx) => (from(ctx), start(ctx)),
+    stop: async (ctx) => {
+      from(ctx);
+      await stop();
+      ui?.notify?.('Voice off.', 'info');
+    },
+    setMuted: (ctx, to) => (from(ctx), setMuted(to)),
+  });
+
+  pi.on('session_start', (_event, ctx) => from(ctx));
+  pi.on('session_shutdown', () => stop());
+  // Every run starts knowing what was said by voice since the last one.
+  pi.on('before_agent_start', (event) => {
+    const prompt = (event as { prompt?: string }).prompt;
+    // Something typed: the voice should know about it too.
+    if (voice && prompt && !prompt.startsWith('🎤'))
+      void voice.post('/input', {
+        mode: 'background',
+        text: `The user typed this to the coding session: ${prompt.slice(0, 600)}`,
+      });
+    const said = conversation.take();
+    return said ? { message: spoken(said) } : undefined;
+  });
+  pi.on('agent_start', () => requests.runStarted());
+  pi.on('agent_end', (event) => {
+    requests.runEnded();
+    const outcome = runOutcome(event.messages);
+    if (voice && outcome) void voice.post('/announce', { text: outcome });
+  });
+}
