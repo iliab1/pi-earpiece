@@ -10,7 +10,11 @@ const OPTIONS = [
   { value: 'off', label: 'off', description: 'Turn voice off' },
   { value: 'mute', label: 'mute', description: 'Stop listening; it can still talk' },
   { value: 'unmute', label: 'unmute', description: 'Listen again' },
-  { value: 'settings', label: 'settings', description: 'Voice, model and OpenAI API key' },
+  {
+    value: 'settings',
+    label: 'settings',
+    description: 'Voice, model, microphone, speakers and OpenAI API key',
+  },
 ];
 
 /** Keys that mute and unmute the microphone. Neither Pi nor omp uses them. */

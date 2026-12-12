@@ -11,7 +11,14 @@ import { vi } from 'vitest';
 export function tempHome() {
   const home = mkdtempSync(join(tmpdir(), 'pi-earpiece-'));
   vi.stubEnv('PI_EARPIECE_HOME', home);
-  for (const name of ['PI_EARPIECE_VOICE', 'PI_EARPIECE_VOICE_MODEL', 'OPENAI_API_KEY'])
+  for (const name of [
+    'PI_EARPIECE_VOICE',
+    'PI_EARPIECE_VOICE_MODEL',
+    'PI_EARPIECE_INPUT_DEVICE',
+    'PI_EARPIECE_OUTPUT_DEVICE',
+    'PI_EARPIECE_ECHO_CANCELLATION',
+    'OPENAI_API_KEY',
+  ])
     vi.stubEnv(name, undefined);
   vi.resetModules();
   return {

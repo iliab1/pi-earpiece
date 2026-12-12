@@ -26,12 +26,12 @@ omp -e /path/to/pi-earpiece/src/index.ts
 
 Then in the session:
 
-| Command           | What it does                                    |
-| ----------------- | ----------------------------------------------- |
-| `/voice`          | Turn voice on or off                            |
-| `/voice mute`     | Stop listening; it can still talk               |
-| `/voice unmute`   | Listen again                                    |
-| `/voice settings` | Choose the voice and model, add your OpenAI key |
+| Command           | What it does                                                          |
+| ----------------- | --------------------------------------------------------------------- |
+| `/voice`          | Turn voice on or off                                                  |
+| `/voice mute`     | Stop listening; it can still talk                                     |
+| `/voice unmute`   | Listen again                                                          |
+| `/voice settings` | Choose the voice, model, microphone and speakers; add your OpenAI key |
 
 Option+S mutes and unmutes the microphone without typing a command; Ctrl+] does the same in terminals where Option doesn't act as Alt.
 
@@ -55,16 +55,21 @@ There are two programs: the extension, which runs inside Pi or omp, and the voic
 
 ## Settings
 
-`/voice settings` saves your choice of voice and model to `~/.pi-earpiece/settings.json`. It applies the next time you turn voice on.
+`/voice settings` saves your choice of voice, model, microphone and speakers to `~/.pi-earpiece/settings.json`. It applies the next time you turn voice on.
 
-Environment variables win over it, including ones in `~/.pi-earpiece/.env` (the menu can't show a voice or model set there):
+The microphone and speakers are the system's defaults unless you pick others; the menu lists what is connected. If a device you picked is unplugged, voice says so instead of starting on another one. Echo cancellation is on; turn it off only with headphones, or the voice hears itself.
 
-| Variable                  | Default          | What it sets                             |
-| ------------------------- | ---------------- | ---------------------------------------- |
-| `OPENAI_API_KEY`          | none             | Key for the voice model                  |
-| `PI_EARPIECE_VOICE_MODEL` | `gpt-live-1.1`   | The realtime voice model                 |
-| `PI_EARPIECE_VOICE`       | `marin`          | The speaking voice                       |
-| `PI_EARPIECE_HOME`        | `~/.pi-earpiece` | Where the logs, settings and `.env` live |
+Environment variables win over it, including ones in `~/.pi-earpiece/.env` (the menu can't show a voice or model set there). The three audio variables only count where you start Pi or omp:
+
+| Variable                        | Default          | What it sets                             |
+| ------------------------------- | ---------------- | ---------------------------------------- |
+| `OPENAI_API_KEY`                | none             | Key for the voice model                  |
+| `PI_EARPIECE_VOICE_MODEL`       | `gpt-live-1.1`   | The realtime voice model                 |
+| `PI_EARPIECE_VOICE`             | `marin`          | The speaking voice                       |
+| `PI_EARPIECE_INPUT_DEVICE`      | system default   | The microphone, by name                  |
+| `PI_EARPIECE_OUTPUT_DEVICE`     | system default   | The speakers, by name                    |
+| `PI_EARPIECE_ECHO_CANCELLATION` | `on`             | `off` turns echo cancellation off        |
+| `PI_EARPIECE_HOME`              | `~/.pi-earpiece` | Where the logs, settings and `.env` live |
 
 ## Not done yet
 

@@ -45,7 +45,8 @@ src/
 
   extension/            runs inside Pi or omp; imports no dependency
     command.ts          /voice, its options and the mute key: what the user can type or press
-    settings-menu.ts    /voice settings: voice, model, OpenAI key
+    settings-menu.ts    /voice settings: voice, model, microphone, speakers, OpenAI key
+    audio-devices.ts    which microphones and speakers are connected, and which are chosen
     voice-process.ts    starts and stops the voice process, follows its events, calls its API
     requests.ts         a spoken request -> a message to the session, and the answer back
     context.ts          what each side is told about the other
@@ -66,12 +67,13 @@ src/
   shared/               what both sides agree on; no dependencies
     protocol.ts         the API routes and every event, with its fields
     paths.ts            where files live
-    settings.ts         voice, model and the OpenAI key: reading and saving
+    settings.ts         voice, model, audio devices and the OpenAI key: reading and saving
 
 test/                   vitest; laid out like src/, one file per module
   helpers/fake-host.ts  the extension loaded into a stand-in Pi or omp, with the real voice API
                         and a voice that only records what it is asked to do
   helpers/home.ts       an empty ~/.pi-earpiece for a test
+  helpers/fake-lk.ts    a stand-in `lk` that lists audio devices
 ```
 
 ## Words used here
@@ -90,7 +92,7 @@ Everything is in `~/.pi-earpiece/` (or `PI_EARPIECE_HOME`):
 | File            | What it is                                                                  |
 | --------------- | --------------------------------------------------------------------------- |
 | `.env`          | Your OpenAI key, readable only by you                                       |
-| `settings.json` | The voice and model you chose                                               |
+| `settings.json` | The voice, model, microphone and speakers you chose                         |
 | `voice.json`    | The running voice process's port and token; removed when voice turns off    |
 | `voice.log`     | Everything the voice process and `lk` print; look here if voice won't start |
 | `sessions/`     | One event log per voice conversation, both sides, as plain text             |

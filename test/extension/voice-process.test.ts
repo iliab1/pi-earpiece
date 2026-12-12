@@ -29,6 +29,27 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
+describe('consoleCommand: how the voice process is started', () => {
+  it('leaves the devices to the system when none is chosen', async () => {
+    const { consoleCommand } = await import('../../src/extension/voice-process.ts');
+    expect(consoleCommand({ input: '', output: '', echoCancellation: true }, '/app/main.ts')).toBe(
+      "cat | script -q /dev/null lk --legacy-auth agent console '/app/main.ts'",
+    );
+  });
+
+  it('names the chosen microphone and speakers, and turns echo cancellation off', async () => {
+    const { consoleCommand } = await import('../../src/extension/voice-process.ts');
+    expect(
+      consoleCommand(
+        { input: 'Desk Headset Microphone', output: "Ilia's AirPods", echoCancellation: false },
+        '/app/main.ts',
+      ),
+    ).toBe(
+      "cat | script -q /dev/null lk --legacy-auth agent console --input-device 'Desk Headset Microphone' --output-device 'Ilia'\\''s AirPods' --no-aec '/app/main.ts'",
+    );
+  });
+});
+
 describe('VoiceProcess, joining one that is running', () => {
   it('receives events from the moment it joins, not earlier ones', async () => {
     log.log('turn', { role: 'user', text: 'before', interrupted: false });

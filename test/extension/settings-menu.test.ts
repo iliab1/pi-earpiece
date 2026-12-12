@@ -1,6 +1,7 @@
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type FakeHost, startFakeHost } from '../helpers/fake-host.ts';
+import { fakeLk } from '../helpers/fake-lk.ts';
 
 let host: FakeHost;
 const saved = () => JSON.parse(readFileSync(host.settingsFile, 'utf8')) as unknown;
@@ -10,6 +11,59 @@ beforeEach(async () => {
 });
 afterEach(() => host.close());
 
+describe('/voice settings: microphone and speakers', () => {
+  it('lists the devices that are connected and saves the ones picked', async () => {
+    fakeLk();
+    host.ui.answers = ['Microphone', 'Desk Headset Microphone', 'Speakers', 'Desk Headset', 'Done'];
+    await host.command('settings');
+    expect(host.ui.shown[1]).toEqual([
+      'system default ✓',
+      'Desk Headset Microphone',
+      'BlackHole 2ch',
+      'MacBook Pro Microphone',
+    ]);
+    expect(saved()).toEqual({ input: 'Desk Headset Microphone', output: 'Desk Headset' });
+    expect(host.ui.shown.at(-1)).toContain('Microphone: Desk Headset Microphone');
+    expect(host.ui.notices).toEqual(['Saved.']);
+  });
+
+  it('goes back to the system default', async () => {
+    fakeLk();
+    writeFileSync(host.settingsFile, '{"output":"Desk Headset"}');
+    host.ui.answers = ['Speakers', 'system default', 'Done'];
+    await host.command('settings');
+    expect(host.ui.shown[1]).toContain('Desk Headset ✓');
+    expect(saved()).toEqual({ output: '' });
+    expect(host.ui.shown.at(-1)).toContain('Speakers: system default');
+  });
+
+  it('shows a saved device that is unplugged as not connected', async () => {
+    fakeLk();
+    writeFileSync(host.settingsFile, '{"input":"AirPods"}');
+    host.ui.answers = ['Microphone'];
+    await host.command('settings');
+    expect(host.ui.shown[1]!.at(-1)).toBe('AirPods (not connected) ✓');
+  });
+
+  it('says why when the devices cannot be listed, and saves nothing', async () => {
+    fakeLk(null);
+    host.ui.answers = ['Microphone', 'Done'];
+    await host.command('settings');
+    expect(host.ui.notices).toEqual([expect.stringMatching(/Couldn't list the audio devices/)]);
+    expect(() => readFileSync(host.settingsFile)).toThrow(/ENOENT/);
+  });
+
+  it('turns echo cancellation off, for headphones', async () => {
+    host.ui.answers = ['Echo cancellation', 'off', 'Done'];
+    await host.command('settings');
+    expect(host.ui.shown[1]).toEqual([
+      'on (default) ✓',
+      'off (only with headphones: otherwise the voice hears itself)',
+    ]);
+    expect(saved()).toEqual({ echoCancellation: 'off' });
+  });
+});
+
 describe('/voice settings: voice and model', () => {
   it('saves a voice picked from the list and a model typed under Other', async () => {
     host.ui.answers = ['Voice', 'vesper', 'Model', 'Other', ' gpt-live-2 ', 'Done'];
@@ -18,6 +72,9 @@ describe('/voice settings: voice and model', () => {
     expect(host.ui.shown.at(-1)).toEqual([
       'Voice: vesper',
       'Model: gpt-live-2',
+      'Microphone: system default',
+      'Speakers: system default',
+      'Echo cancellation: on',
       'OpenAI API key: not set',
       'Done',
     ]);

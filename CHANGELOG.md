@@ -12,4 +12,5 @@
 - The voice tells you what a run reported, or that it failed. Of a long report it is given the end, where the conclusion is, and it keeps to a sentence or two.
 - If OpenAI refuses the voice session (no credit, a bad key), you see why and voice turns off.
 - `/voice settings` chooses the voice and the model, and saves your OpenAI API key.
+- `/voice settings` also chooses the microphone and the speakers from the devices that are connected, and can turn echo cancellation off for headphones.
 - Voice shuts down if Pi or omp crashes, instead of leaving the microphone on.

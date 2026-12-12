@@ -7,6 +7,11 @@ import { ENV_PATHS, SETTINGS_PATH, STATE_DIR } from './paths.ts';
 export const SETTINGS = {
   voice: { env: 'PI_EARPIECE_VOICE', fallback: 'marin' },
   model: { env: 'PI_EARPIECE_VOICE_MODEL', fallback: 'gpt-live-1.1' },
+  /** A device name, or empty for the system's default. */
+  input: { env: 'PI_EARPIECE_INPUT_DEVICE', fallback: '' },
+  output: { env: 'PI_EARPIECE_OUTPUT_DEVICE', fallback: '' },
+  /** `on` or `off`. Off is only for headphones: without it the voice hears itself. */
+  echoCancellation: { env: 'PI_EARPIECE_ECHO_CANCELLATION', fallback: 'on' },
 } as const;
 
 export type SettingName = keyof typeof SETTINGS;

@@ -1,14 +1,23 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { API_KEY_ENV, apiKeySource, saveApiKey } from '../shared/settings.ts';
 import { type SettingName, getSetting, saveSetting } from '../shared/settings.ts';
+import { listDevices } from './audio-devices.ts';
 
 // The `/voice settings` menu, built from the host's own dialogs so it works in Pi and omp.
 
-const LABELS: Record<SettingName, string> = { voice: 'Voice', model: 'Model' };
+const LABELS: Record<SettingName, string> = {
+  voice: 'Voice',
+  model: 'Model',
+  input: 'Microphone',
+  output: 'Speakers',
+  echoCancellation: 'Echo cancellation',
+};
 const OTHER = 'Other…';
+/** A device setting with no name saved. */
+const SYSTEM_DEFAULT = 'system default';
 
 /** Names the API takes, with what to show next to them. */
-const CHOICES: Record<SettingName, [name: string, about: string][]> = {
+const CHOICES: Record<'voice' | 'model' | 'echoCancellation', [name: string, about: string][]> = {
   // https://developers.openai.com/api/docs/guides/live-conversations.md#voice-options
   // (marin is the API's default; cedar comes from LiveKit's list of GPT-Live voices.)
   voice: [
@@ -47,6 +56,10 @@ const CHOICES: Record<SettingName, [name: string, about: string][]> = {
     ['gpt-live-1.1', 'default'],
     ['gpt-live-1', 'older'],
   ],
+  echoCancellation: [
+    ['on', 'default'],
+    ['off', 'only with headphones: otherwise the voice hears itself'],
+  ],
 };
 
 type UI = ExtensionContext['ui'];
@@ -57,7 +70,8 @@ export async function settingsMenu(ui: UI): Promise<boolean> {
   for (;;) {
     const rows = (Object.keys(LABELS) as SettingName[]).map((name) => {
       const { value, env } = getSetting(name);
-      return { name, value, env, row: `${LABELS[name]}: ${value}${env ? ` (set by ${env})` : ''}` };
+      const row = `${LABELS[name]}: ${value || SYSTEM_DEFAULT}${env ? ` (set by ${env})` : ''}`;
+      return { name, value, env, row };
     });
     const source = apiKeySource();
     const keyRow = `OpenAI API key: ${source === 'env' ? `set by ${API_KEY_ENV}` : source ? 'saved' : 'not set'}`;
@@ -75,7 +89,7 @@ export async function settingsMenu(ui: UI): Promise<boolean> {
       continue;
     }
     const value = await choose(ui, setting.name, setting.value);
-    if (!value || value === setting.value) continue;
+    if (value === undefined || value === setting.value) continue;
     saveSetting(setting.name, value);
     changed = true;
   }
@@ -94,12 +108,44 @@ async function enterKey(ui: UI): Promise<boolean> {
   }
 }
 
+/** The value picked for a setting, or undefined if the user backed out. */
 async function choose(ui: UI, name: SettingName, current: string): Promise<string | undefined> {
+  if (name === 'input' || name === 'output') return chooseDevice(ui, name, current);
   const rows = CHOICES[name].map(([value, about]) => ({
     value,
     row: `${value}${about && ` (${about})`}${value === current ? ' ✓' : ''}`,
   }));
-  const picked = await ui.select(LABELS[name], [...rows.map((r) => r.row), OTHER]);
-  if (picked === OTHER) return (await ui.input(`${LABELS[name]} name`, current))?.trim();
+  // Voices and models can be newer than this list. Echo cancellation is on or off.
+  const other = name === 'echoCancellation' ? [] : [OTHER];
+  const picked = await ui.select(LABELS[name], [...rows.map((r) => r.row), ...other]);
+  if (picked === OTHER)
+    return (await ui.input(`${LABELS[name]} name`, current))?.trim() || undefined;
+  return rows.find((r) => r.row === picked)?.value;
+}
+
+/** A device that is connected now, or '' for the system's default. */
+async function chooseDevice(
+  ui: UI,
+  name: 'input' | 'output',
+  current: string,
+): Promise<string | undefined> {
+  let names: string[];
+  try {
+    names = (await listDevices())[name];
+  } catch (err) {
+    ui.notify((err as Error).message, 'error');
+    return undefined;
+  }
+  // The one saved may be unplugged: show it, so it is clear what is set.
+  const gone = current && !names.includes(current) ? [current] : [];
+  const rows = [
+    { value: '', row: SYSTEM_DEFAULT },
+    ...names.map((value) => ({ value, row: value })),
+    ...gone.map((value) => ({ value, row: `${value} (not connected)` })),
+  ].map((r) => ({ value: r.value, row: `${r.row}${r.value === current ? ' ✓' : ''}` }));
+  const picked = await ui.select(
+    LABELS[name],
+    rows.map((r) => r.row),
+  );
   return rows.find((r) => r.row === picked)?.value;
 }

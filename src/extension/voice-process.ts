@@ -14,6 +14,7 @@ import {
   type VoiceInfo,
 } from '../shared/protocol.ts';
 import { apiKeySource } from '../shared/settings.ts';
+import { type AudioChoice, chosenAudio } from './audio-devices.ts';
 
 // The voice process as seen from the extension: start it, stop it, follow its event
 // stream and call its local API (../shared/api.ts).
@@ -27,6 +28,26 @@ function alive(pid: number): boolean {
   } catch {
     return false;
   }
+}
+
+const quoted = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
+
+/**
+ * The shell command that starts the voice process. `lk agent console` owns the
+ * microphone, the speakers and echo cancellation. `script` gives it the terminal it
+ * expects; `cat` keeps its stdin open so `q` can stop it.
+ */
+export function consoleCommand(audio: AudioChoice, entry = VOICE_ENTRY): string {
+  const options = [
+    audio.input && `--input-device ${quoted(audio.input)}`,
+    audio.output && `--output-device ${quoted(audio.output)}`,
+    !audio.echoCancellation && '--no-aec',
+  ].filter(Boolean);
+  return [
+    'cat | script -q /dev/null lk --legacy-auth agent console',
+    ...options,
+    quoted(entry),
+  ].join(' ');
 }
 
 /** The running voice process's port and token, if there is one. */
@@ -55,26 +76,21 @@ export class VoiceProcess {
     if (!this.info) {
       if (process.platform !== 'darwin') throw new Error('pi-earpiece only runs on macOS for now.');
       if (!apiKeySource()) throw new Error('Add your OpenAI API key in /voice settings first.');
+      const audio = await chosenAudio();
       mkdirSync(STATE_DIR, { recursive: true });
       rmSync(VOICE_INFO_PATH, { force: true });
       const log = openSync(VOICE_LOG_PATH, 'w');
-      // `lk agent console` owns the microphone, the speakers and echo cancellation.
-      // `script` gives it the terminal it expects; `cat` keeps its stdin open so `q` can stop it.
-      this.child = spawn(
-        'sh',
-        ['-c', `cat | script -q /dev/null lk --legacy-auth agent console ${VOICE_ENTRY}`],
-        {
-          cwd: PACKAGE_ROOT,
-          env: {
-            ...process.env,
-            LK_NO_SKILLS_PROMPT: '1',
-            PI_EARPIECE_HOME: STATE_DIR,
-            [LAUNCHER_PID_ENV]: String(process.pid),
-          },
-          stdio: ['pipe', log, log],
-          detached: true,
+      this.child = spawn('sh', ['-c', consoleCommand(audio)], {
+        cwd: PACKAGE_ROOT,
+        env: {
+          ...process.env,
+          LK_NO_SKILLS_PROMPT: '1',
+          PI_EARPIECE_HOME: STATE_DIR,
+          [LAUNCHER_PID_ENV]: String(process.pid),
         },
-      );
+        stdio: ['pipe', log, log],
+        detached: true,
+      });
       closeSync(log);
       this.child.stdin?.on('error', () => {});
       const end = Date.now() + 60_000;
