@@ -44,9 +44,14 @@ describe('Conversation: what the session is told', () => {
     expect(conversation.take()).toMatch(/^The user is talking to you through a voice assistant/);
   });
 
+  it("tells the session that 🎤 is the user's mark, not its own", () => {
+    conversation.add('user', 'hello');
+    expect(conversation.take()).toMatch(/never start a message of your own with it/);
+  });
+
   it('explains voice on a first request even if nothing else was said', () => {
     conversation.requested(['fix the bug']);
-    expect(conversation.take()).toMatch(/^The user is talking.*plain words\.$/);
+    expect(conversation.take()).toMatch(/^The user is talking.*of your own with it\.$/);
   });
 
   it('leaves out the utterances the request carried, heard before it or just after', () => {
@@ -138,6 +143,12 @@ describe('runOutcome: what the voice is told when a run ends', () => {
       runOutcome([{ role: 'assistant', content: [{ type: 'text', text: 'All tests pass.' }] }]),
     ).toBe(
       'Tell the user, briefly and in your own words, what the coding session just reported: All tests pass.',
+    );
+  });
+
+  it('drops a 🎤 the session put on its own message', () => {
+    expect(runOutcome([{ role: 'assistant', content: '🎤 All tests pass.' }])).toMatch(
+      /reported: All tests pass\.$/,
     );
   });
 

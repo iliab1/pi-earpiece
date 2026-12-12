@@ -17,7 +17,7 @@ const SPEAKERS = { user: 'User', assistant: 'Voice assistant' } as const;
 
 /** Told to the session once each time voice is turned on. */
 const INTRO =
-  'The user is talking to you through a voice assistant (pi-earpiece). Messages that start with 🎤 were spoken and transcribed, so names and technical terms may be misheard: read them in the light of the project. The voice assistant tells the user aloud what your last message of a run says, so end each run with a short summary in plain words.';
+  'The user is talking to you through a voice assistant (pi-earpiece). Messages that start with 🎤 were spoken and transcribed, so names and technical terms may be misheard: read them in the light of the project. The voice assistant tells the user aloud what your last message of a run says, so end each run with a short summary in plain words. 🎤 marks what the user said: never start a message of your own with it.';
 
 const MAX_CHARS = 3000;
 
@@ -145,7 +145,10 @@ export function runOutcome(messages: RunMessage[] = []): string {
   if (last?.stopReason === 'error') {
     return `Tell the user the coding session hit an error and stopped, and say briefly what it was: ${(last.errorMessage ?? 'unknown error').slice(0, 300)}`;
   }
-  const said = lastAssistantText(messages);
+  // 🎤 marks what the user said; the session sometimes copies it onto its own messages.
+  const said = lastAssistantText(messages)
+    .replace(/^(🎤\s*)+/u, '')
+    .trim();
   if (!said) return '';
   const end = ending(said, SPOKEN_LIMIT);
   return `Tell the user, briefly and in your own words, what the coding session just reported${
