@@ -6,6 +6,7 @@
 - Option+S (or Ctrl+]) mutes and unmutes the microphone.
 - Spoken requests go to the session in your own words and steer a run that is already going. If the session hasn't picked a request up, the voice says that, rather than that work has started.
 - What you and the voice say is shown above the prompt as it is spoken. Requests passed to the session start with 🎤.
+- Sounds the transcript marks, like "[cry]" or "[laughs]", are left out of what is shown and of what the session gets.
 - The session gets the spoken conversation, both sides, with your next request or typed message, so it can follow "yeah, do that".
 - The voice knows what the session was doing when you turn it on, and what you type while it is on.
 - The voice tells you what a run reported, or that it failed.

@@ -6,6 +6,7 @@ import { Announcer } from './announcer.ts';
 import type { EventLog } from './event-log.ts';
 import type { HostBridge } from './host-bridge.ts';
 import { LeftoverSpeech, aroundCodingWork } from './leftover-speech.ts';
+import { withoutNoise } from './spoken-words.ts';
 
 // GPT-Live in client delegation mode. The voice model handles the conversation;
 // anything about coding work is delegated, and we pass the user's words to the
@@ -135,13 +136,16 @@ export class VoiceAgent extends voice.Agent {
       this.announcer.setAgentState(e.newState);
     });
     this.session.on(voice.AgentSessionEventTypes.UserInputTranscribed, (e) => {
-      if (!e.isFinal && e.transcript.trim())
-        this.log.log('turn.partial', { role: 'user', text: e.transcript });
+      const text = withoutNoise(e.transcript);
+      if (!e.isFinal && text.trim()) this.log.log('turn.partial', { role: 'user', text });
     });
     this.session.on(voice.AgentSessionEventTypes.ConversationItemAdded, (e) => {
       if (e.item.type !== 'message') return;
       const item = e.item;
-      const text = item.textContent ?? '';
+      // A cry or a cough is in the transcript as "[cry]": not something the user said.
+      const text =
+        item.role === 'user' ? withoutNoise(item.textContent ?? '') : (item.textContent ?? '');
+      if (item.role === 'user' && !text.trim()) return;
       // The part of it a delegation already carried: the host session has those words
       // as a request of its own, so the extension leaves them out of the conversation.
       const delegated = item.role === 'user' ? this.leftover.userTurn(text) : '';
@@ -188,9 +192,9 @@ export class VoiceAgent extends voice.Agent {
 
   private async delegate(d: openai.realtime.GPTLiveDelegation) {
     // GPT-Live can delegate mid-sentence: send the turns since the last hand-over too.
-    const earlier = this.leftover.delegated(d.pendingTranscript);
-    this.lastDelegation = Date.now();
-    const said = [...earlier, d.pendingTranscript]
+    const pending = withoutNoise(d.pendingTranscript);
+    const earlier = this.leftover.delegated(pending);
+    const said = [...earlier, pending]
       .map((s) => s.trim())
       .filter(Boolean)
       .join(' ');
@@ -206,8 +210,11 @@ export class VoiceAgent extends voice.Agent {
         this.announcer.enqueue('announce', `About what the user asked a moment ago: ${text}`);
       }
     };
-    console.log(`[delegation] ${d.id}: "${said}"`);
     this.log.log('delegation.start', { id: d.id, pendingTranscript: d.pendingTranscript });
+    // Handed over a sound and no words: there is nothing to ask the session.
+    if (!said) return answer("That wasn't a request: nothing was passed to the session.");
+    this.lastDelegation = Date.now();
+    console.log(`[delegation] ${d.id}: "${said}"`);
     try {
       const reply = await this.host.handleSpeech(said, 'request', earlier);
       this.log.log('delegation.end', { id: d.id, ms: Date.now() - t0, reply });

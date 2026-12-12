@@ -56,6 +56,7 @@ src/
     agent.ts            the GPT-Live persona, hand-overs to the session, live transcript
     announcer.ts        holds news until there is a pause in the conversation
     leftover-speech.ts  words GPT-Live heard but did not hand over
+    spoken-words.ts     takes sounds like "[cry]" out of the transcript
     host-bridge.ts      sends a request to the extension and waits for its answer
     api-server.ts       the local API
     event-log.ts        the record of one voice conversation: a file, and the /events stream
