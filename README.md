@@ -76,11 +76,13 @@ There are two programs: the extension, which runs inside Pi or omp, and the voic
 
 This needs [`@gotgenes/pi-permission-system`](https://www.npmjs.com/package/@gotgenes/pi-permission-system), which is for Pi only. With it installed and voice on, the voice tells you when the session is waiting for your permission, and the strip above the prompt shows what for. You answer on screen.
 
-To answer aloud, name `earpiece` in that extension's config, `~/.pi/agent/extensions/pi-permission-system/config.json`:
+To answer aloud, open `/voice settings` and set Permission questions to `answer`. The permission extension takes another extension's answer only if its own config, `~/.pi/agent/extensions/pi-permission-system/config.json`, names it, so the menu offers to add this for you:
 
 ```json
 { "authorizerChain": ["earpiece"] }
 ```
+
+If that file has comments, the menu leaves it alone and you add the line yourself. `off` in the same menu stops the voice from mentioning permission questions at all.
 
 Then the voice asks, for example, "May the session run git push?", and you say yes or no.
 
@@ -88,26 +90,27 @@ Then the voice asks, for example, "May the session run git push?", and you say y
 - Only a short, plain answer counts: "yes", "go ahead", "no", "don't". If you say both, it is a no. Anything else, or half a minute of silence, puts the question on screen as usual.
 - While the microphone is muted, questions go straight to the screen.
 - Questions about files outside the project are always answered on screen; the permission extension doesn't take another extension's yes for those.
-- The answer is read from the transcript of your words by plain matching, not by the model. A transcript can be wrong, so keep on-screen answers for anything you would not want run by mistake: leave `earpiece` out of the chain, or have your rules `deny` it.
+- The answer is read from the transcript of your words by plain matching, not by the model. A transcript can be wrong, so keep on-screen answers for anything you would not want run by mistake: set Permission questions back to `say`, or have your rules `deny` it.
 
 ## Settings
 
-`/voice settings` saves your choice of voice, model, microphone and speakers to `~/.pi-earpiece/settings.json`. It applies the next time you turn voice on.
+`/voice settings` saves your choice of voice, model, microphone, speakers, mute key and permission questions to `~/.pi-earpiece/settings.json`. It applies the next time you turn voice on.
 
 The microphone and speakers are the system's defaults unless you pick others; the menu lists what is connected. If a device you picked is unplugged, voice says so instead of starting on another one. Echo cancellation is on; turn it off only with headphones, or the voice hears itself.
 
 Environment variables win over it, including ones in `~/.pi-earpiece/.env` (the menu can't show a voice or model set there). The three audio variables only count where you start Pi or omp:
 
-| Variable                        | Default          | What it sets                             |
-| ------------------------------- | ---------------- | ---------------------------------------- |
-| `OPENAI_API_KEY`                | none             | Key for the voice model                  |
-| `PI_EARPIECE_VOICE_MODEL`       | `gpt-live-1.1`   | The realtime voice model                 |
-| `PI_EARPIECE_VOICE`             | `marin`          | The speaking voice                       |
-| `PI_EARPIECE_INPUT_DEVICE`      | system default   | The microphone, by name                  |
-| `PI_EARPIECE_OUTPUT_DEVICE`     | system default   | The speakers, by name                    |
-| `PI_EARPIECE_ECHO_CANCELLATION` | `on`             | `off` turns echo cancellation off        |
-| `PI_EARPIECE_MUTE_KEY`          | `alt+s`          | The key that mutes and unmutes           |
-| `PI_EARPIECE_HOME`              | `~/.pi-earpiece` | Where the logs, settings and `.env` live |
+| Variable                        | Default          | What it sets                                 |
+| ------------------------------- | ---------------- | -------------------------------------------- |
+| `OPENAI_API_KEY`                | none             | Key for the voice model                      |
+| `PI_EARPIECE_VOICE_MODEL`       | `gpt-live-1.1`   | The realtime voice model                     |
+| `PI_EARPIECE_VOICE`             | `marin`          | The speaking voice                           |
+| `PI_EARPIECE_INPUT_DEVICE`      | system default   | The microphone, by name                      |
+| `PI_EARPIECE_OUTPUT_DEVICE`     | system default   | The speakers, by name                        |
+| `PI_EARPIECE_ECHO_CANCELLATION` | `on`             | `off` turns echo cancellation off            |
+| `PI_EARPIECE_MUTE_KEY`          | `alt+s`          | The key that mutes and unmutes               |
+| `PI_EARPIECE_PERMISSIONS`       | `say`            | Permission questions: `say`, `answer`, `off` |
+| `PI_EARPIECE_HOME`              | `~/.pi-earpiece` | Where the logs, settings and `.env` live     |
 
 ## Not done yet
 

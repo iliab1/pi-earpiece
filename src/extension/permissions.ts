@@ -1,5 +1,7 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { type StreamEntry, isEvent } from '../shared/protocol.ts';
+import { getSetting } from '../shared/settings.ts';
+import { AUTHORIZER } from './permission-config.ts';
 
 // Permission questions, by voice. This works with the extension
 // @gotgenes/pi-permission-system, if it is installed; without it nothing here runs.
@@ -7,16 +9,14 @@ import { type StreamEntry, isEvent } from '../shared/protocol.ts';
 //   it shows a prompt   -> the voice says the session is waiting for an answer on screen
 //   the prompt is over  -> the voice stops waiting
 //
-// And, if the user has named `earpiece` in that extension's `authorizerChain`:
+// And, if the user chose spoken answers in `/voice settings` and has named `earpiece`
+// in that extension's `authorizerChain`:
 //
 //   it is about to ask  -> the voice asks, and a spoken yes or no decides
 //   no clear answer     -> the question goes to the screen, as it would have
 //
 // Nothing of that extension is imported: it publishes its service on `globalThis`
 // and its events on the bus that extensions share.
-
-/** The name to put in `authorizerChain` for spoken answers. */
-export const AUTHORIZER = 'earpiece';
 
 /** How long a spoken answer is waited for before the question goes to the screen. */
 const ANSWER_MS = 30_000;
@@ -56,6 +56,15 @@ export interface VoiceForPermissions {
   post(path: string, body: unknown): unknown;
   /** Show, above the prompt, the question that is waiting; undefined when none is. */
   showQuestion(question: Question | undefined): void;
+}
+
+/** What the user chose for permission questions; `say` if the settings can't be read. */
+function chosen(): string {
+  try {
+    return getSetting('permissions').value;
+  } catch {
+    return 'say';
+  }
 }
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -153,7 +162,7 @@ export class VoicePermissions {
     const id = text(details.requestId);
     // Muted, the user can't answer aloud; off, there is nobody to ask.
     if (!id || !this.voice.isOn() || this.voice.isMuted()) return { kind: 'defer' };
-    if (onlyOnScreen(details)) return { kind: 'defer' };
+    if (chosen() !== 'answer' || onlyOnScreen(details)) return { kind: 'defer' };
     const what = describe(details);
     this.show(id, { text: `may it ${what}?`, how: 'say yes or no' });
     void this.voice.post('/ask', {
@@ -178,7 +187,7 @@ export class VoicePermissions {
   /** The permission extension is showing its prompt: say that it is waiting. */
   private onScreen(request: Request) {
     const id = text(request.requestId);
-    if (!id || !this.voice.isOn()) return;
+    if (!id || !this.voice.isOn() || chosen() === 'off') return;
     const what = describe(request);
     this.show(id, { text: `it wants to ${what}`, how: 'answer on screen' });
     void this.voice.post('/ask', {

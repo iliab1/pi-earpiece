@@ -14,7 +14,7 @@ const OPTIONS = [
   {
     value: 'settings',
     label: 'settings',
-    description: 'Voice, model, audio devices, mute key and OpenAI API key',
+    description: 'Voice, model, audio devices, mute key, permission questions and OpenAI API key',
   },
 ];
 

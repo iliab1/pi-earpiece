@@ -215,6 +215,8 @@ exec '${process.execPath}' '${join(REPO, 'test/e2e/standin-voice.ts')}'
 
   const world = {
     host,
+    /** The home folder the host runs with. */
+    home,
     /** The stand-in voice: what it was told, its event log, its link to the extension. */
     voice,
     log,

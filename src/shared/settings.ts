@@ -14,6 +14,11 @@ export const SETTINGS = {
   echoCancellation: { env: 'PI_EARPIECE_ECHO_CANCELLATION', fallback: 'on' },
   /** The key that mutes and unmutes, as the host names keys: `alt+s`, `ctrl+]`, `f8`. */
   muteKey: { env: 'PI_EARPIECE_MUTE_KEY', fallback: 'alt+s' },
+  /**
+   * Permission questions of the session: `say` (the voice says one is waiting on
+   * screen), `answer` (the voice asks, and a spoken yes or no decides) or `off`.
+   */
+  permissions: { env: 'PI_EARPIECE_PERMISSIONS', fallback: 'say' },
 } as const;
 
 export type SettingName = keyof typeof SETTINGS;

@@ -46,7 +46,7 @@ src/
 
   extension/            runs inside Pi or omp; imports no dependency
     command.ts          /voice, its options and the mute key: what the user can type or press
-    settings-menu.ts    /voice settings: voice, model, microphone, speakers, OpenAI key
+    settings-menu.ts    /voice settings: voice, model, audio devices, mute key, permission questions, OpenAI key
     audio-devices.ts    which microphones and speakers are connected, and which are chosen
     lk.ts               finds LiveKit's `lk`, and downloads it on the first /voice if there is none
     voice-process.ts    starts and stops the voice process, follows its events, calls its API
@@ -56,6 +56,7 @@ src/
     transcript.ts       the last thing each side said
     session-message.ts  the spoken conversation as a message in the session, and how it is shown
     permissions.ts      permission questions by voice, with @gotgenes/pi-permission-system if it is there
+    permission-config.ts  adds `earpiece` to that extension's `authorizerChain`, when the user says so
 
   voice/                the voice process; the only code that imports LiveKit
     main.ts             entry run by `lk`: starts the voice session, the API and the watchdog

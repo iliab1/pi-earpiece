@@ -1,5 +1,7 @@
+import { writeFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AUTHORIZER, onlyOnScreen, describe as say } from '../../src/extension/permissions.ts';
+import { AUTHORIZER } from '../../src/extension/permission-config.ts';
+import { onlyOnScreen, describe as say } from '../../src/extension/permissions.ts';
 import { type FakeHost, SESSION_ID, startFakeHost } from '../helpers/fake-host.ts';
 
 // The permission extension, as far as ours can see it: a service per session on
@@ -61,7 +63,7 @@ describe('permission questions by voice', () => {
         },
       ],
     ]);
-    host = await startFakeHost();
+    host = await startFakeHost({ settings: { permissions: 'answer' } });
     await host.emit('session_start');
   });
   afterEach(async () => {
@@ -161,6 +163,26 @@ describe('permission questions by voice', () => {
     expect(host.ui.state).toBe('● it wants to run the command: rm -rf dist   answer on screen');
     host.broadcast('permissions:decision', { requestId: 'r2', result: 'allow' });
     await vi.waitFor(() => expect(host.voice.cancelled).toEqual(['r2']));
+    expect(host.ui.state).toMatch(/^● listening/);
+  });
+
+  it('only says a prompt is waiting, unless spoken answers were chosen in the settings', async () => {
+    writeFileSync(host.settingsFile, JSON.stringify({ permissions: 'say' }));
+    await host.turnVoiceOn();
+    expect(await authorize(PUSH)).toEqual({ kind: 'defer' });
+    expect(host.voice.asked).toEqual([]);
+    host.broadcast('permissions:ui_prompt', PUSH);
+    await asked();
+    expect(host.voice.asked[0]).toMatchObject({ id: 'r1', answerable: false });
+  });
+
+  it('says nothing at all when the setting is off', async () => {
+    writeFileSync(host.settingsFile, JSON.stringify({ permissions: 'off' }));
+    await host.turnVoiceOn();
+    expect(await authorize(PUSH)).toEqual({ kind: 'defer' });
+    host.broadcast('permissions:ui_prompt', PUSH);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(host.voice.asked).toEqual([]);
     expect(host.ui.state).toMatch(/^● listening/);
   });
 

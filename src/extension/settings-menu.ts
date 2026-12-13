@@ -2,6 +2,7 @@ import type { ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { API_KEY_ENV, apiKeySource, saveApiKey } from '../shared/settings.ts';
 import { type SettingName, getSetting, saveSetting } from '../shared/settings.ts';
 import { listDevices } from './audio-devices.ts';
+import { AUTHORIZER, addToChain, inChain, permissionConfigPath } from './permission-config.ts';
 
 // The `/voice settings` menu, built from the host's own dialogs so it works in Pi and omp.
 
@@ -12,6 +13,7 @@ const LABELS: Record<SettingName, string> = {
   output: 'Speakers',
   echoCancellation: 'Echo cancellation',
   muteKey: 'Mute key',
+  permissions: 'Permission questions',
 };
 const OTHER = 'Other…';
 /** A device setting with no name saved. */
@@ -19,7 +21,7 @@ const SYSTEM_DEFAULT = 'system default';
 
 /** Names the API takes, with what to show next to them. */
 const CHOICES: Record<
-  'voice' | 'model' | 'echoCancellation' | 'muteKey',
+  'voice' | 'model' | 'echoCancellation' | 'muteKey' | 'permissions',
   [name: string, about: string][]
 > = {
   // https://developers.openai.com/api/docs/guides/live-conversations.md#voice-options
@@ -70,6 +72,12 @@ const CHOICES: Record<
     ['ctrl+]', 'if Option does not act as Alt in your terminal'],
     ['f8', ''],
   ],
+  // For Pi with @gotgenes/pi-permission-system; without it nothing asks.
+  permissions: [
+    ['say', 'default; the voice says the session is waiting, you answer on screen'],
+    ['answer', 'the voice asks, and you say yes or no'],
+    ['off', 'not spoken'],
+  ],
 };
 
 type UI = ExtensionContext['ui'];
@@ -104,7 +112,30 @@ export async function settingsMenu(ui: UI): Promise<boolean> {
     changed = true;
     if (setting.name === 'muteKey')
       ui.notify(`${value} mutes and unmutes once you restart Pi or omp.`);
+    if (setting.name === 'permissions' && value === 'answer') await letAnswersIn(ui);
   }
+}
+
+/**
+ * Spoken answers count only once the permission extension's own config names
+ * `earpiece`. Offer to add it; that file is the user's, so nothing is written unasked.
+ */
+async function letAnswersIn(ui: UI) {
+  const path = permissionConfigPath();
+  const line = `"authorizerChain": ["${AUTHORIZER}"]`;
+  const listed = inChain();
+  if (listed) return;
+  const ADD = `Add it to ${path}`;
+  if (
+    listed === false &&
+    (await ui.select(`A spoken yes or no counts once pi-permission-system's config has ${line}`, [
+      ADD,
+      'I will add it myself',
+    ])) === ADD &&
+    addToChain()
+  )
+    return ui.notify(`Added. The voice now asks, and you say yes or no.`);
+  ui.notify(`Until ${path} has ${line}, you answer on screen.`);
 }
 
 async function enterKey(ui: UI): Promise<boolean> {
@@ -127,8 +158,8 @@ async function choose(ui: UI, name: SettingName, current: string): Promise<strin
     value,
     row: `${value}${about && ` (${about})`}${value === current ? ' ✓' : ''}`,
   }));
-  // Voices and models can be newer than this list. Echo cancellation is on or off.
-  const other = name === 'echoCancellation' ? [] : [OTHER];
+  // Voices and models can be newer than this list. The other two have no other values.
+  const other = name === 'echoCancellation' || name === 'permissions' ? [] : [OTHER];
   const picked = await ui.select(LABELS[name], [...rows.map((r) => r.row), ...other]);
   if (picked === OTHER && name === 'muteKey') return typedKey(ui, current);
   if (picked === OTHER)

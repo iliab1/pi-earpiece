@@ -1,4 +1,5 @@
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type FakeHost, startFakeHost } from '../helpers/fake-host.ts';
 import { fakeLk } from '../helpers/fake-lk.ts';
@@ -95,6 +96,76 @@ describe('/voice settings: the mute key', () => {
   });
 });
 
+describe('/voice settings: permission questions', () => {
+  const config = () =>
+    join(dirname(host.settingsFile), 'pi/extensions/pi-permission-system/config.json');
+  const written = () => JSON.parse(readFileSync(config(), 'utf8')) as unknown;
+  const LINE = '"authorizerChain": ["earpiece"]';
+  beforeEach(() => vi.stubEnv('PI_CODING_AGENT_DIR', join(dirname(host.settingsFile), 'pi')));
+
+  it('offers three ways, and saves the one picked', async () => {
+    host.ui.answers = ['Permission questions', 'off', 'Done'];
+    await host.command('settings');
+    expect(host.ui.shown[1]).toEqual([
+      'say (default; the voice says the session is waiting, you answer on screen) ✓',
+      'answer (the voice asks, and you say yes or no)',
+      'off (not spoken)',
+    ]);
+    expect(saved()).toEqual({ permissions: 'off' });
+    expect(() => readFileSync(config())).toThrow(/ENOENT/);
+  });
+
+  it('for spoken answers, adds earpiece to the permission extension’s chain if the user says so', async () => {
+    mkdirSync(dirname(config()), { recursive: true });
+    writeFileSync(
+      config(),
+      JSON.stringify({ authorizerChain: ['model-judge'], permission: { '*': 'ask' } }),
+    );
+    host.ui.answers = ['Permission questions', 'answer', 'Add it', 'Done'];
+    await host.command('settings');
+    expect(written()).toEqual({
+      authorizerChain: ['model-judge', 'earpiece'],
+      permission: { '*': 'ask' },
+    });
+    expect(host.ui.notices).toEqual([
+      'Added. The voice now asks, and you say yes or no.',
+      'Saved.',
+    ]);
+  });
+
+  it('makes the config if there is none', async () => {
+    host.ui.answers = ['Permission questions', 'answer', 'Add it', 'Done'];
+    await host.command('settings');
+    expect(written()).toEqual({ authorizerChain: ['earpiece'] });
+  });
+
+  it('writes nothing if the user would rather add it themselves, and says what to add', async () => {
+    host.ui.answers = ['Permission questions', 'answer', 'I will', 'Done'];
+    await host.command('settings');
+    expect(() => readFileSync(config())).toThrow(/ENOENT/);
+    expect(host.ui.notices[0]).toBe(`Until ${config()} has ${LINE}, you answer on screen.`);
+    expect(saved()).toEqual({ permissions: 'answer' });
+  });
+
+  it('asks nothing when earpiece is already in the chain', async () => {
+    mkdirSync(dirname(config()), { recursive: true });
+    writeFileSync(config(), JSON.stringify({ authorizerChain: ['earpiece'] }));
+    host.ui.answers = ['Permission questions', 'answer', 'Done'];
+    await host.command('settings');
+    expect(host.ui.notices).toEqual(['Saved.']);
+  });
+
+  it('leaves alone a config it cannot read as plain JSON, and says what to add', async () => {
+    mkdirSync(dirname(config()), { recursive: true });
+    const text = '{\n  // my rules\n  "permission": { "*": "ask" }\n}\n';
+    writeFileSync(config(), text);
+    host.ui.answers = ['Permission questions', 'answer', 'Done'];
+    await host.command('settings');
+    expect(readFileSync(config(), 'utf8')).toBe(text);
+    expect(host.ui.notices[0]).toContain(LINE);
+  });
+});
+
 describe('/voice settings: voice and model', () => {
   it('saves a voice picked from the list and a model typed under Other', async () => {
     host.ui.answers = ['Voice', 'vesper', 'Model', 'Other', ' gpt-live-2 ', 'Done'];
@@ -107,6 +178,7 @@ describe('/voice settings: voice and model', () => {
       'Speakers: system default',
       'Echo cancellation: on',
       'Mute key: alt+s',
+      'Permission questions: say',
       'OpenAI API key: not set',
       'Done',
     ]);
