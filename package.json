@@ -60,6 +60,7 @@
     "@commitlint/config-conventional": "21.3.0",
     "@earendil-works/pi-coding-agent": "1.9.1",
     "@eslint/js": "9.39.5",
+    "@gotgenes/pi-permission-system": "51.1.1",
     "@trivago/prettier-plugin-sort-imports": "5.2.2",
     "@types/node": "24.19.4",
     "eslint": "9.39.5",

@@ -37,6 +37,16 @@ describe('VoiceStrip: the lines above the prompt', () => {
     expect(state()).toMatch(/^● listening/);
   });
 
+  it('puts a permission question before everything else, muted or not', () => {
+    strip.setQuestion({ text: 'may it run the command: git push?', how: 'say yes or no' });
+    expect(state()).toBe('● may it run the command: git push?   say yes or no');
+    strip.setMuted(true);
+    event('agent.state', { from: 'listening', to: 'speaking' });
+    expect(state()).toMatch(/^● may it run/);
+    strip.setQuestion(undefined);
+    expect(state()).toMatch(/^● muted/);
+  });
+
   it('says the session is working while a run is going and nobody is speaking', () => {
     strip.setWorking(true);
     expect(state()).toMatch(/^● session working/);

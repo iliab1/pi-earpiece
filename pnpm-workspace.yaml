@@ -3,6 +3,7 @@ allowBuilds:
   onnxruntime-node: true
   protobufjs: true
   sharp: true
+  tree-sitter-bash: false
 minimumReleaseAgeExclude:
   - '@earendil-works/pi-agent-core@1.9.1'
   - '@earendil-works/pi-ai@1.9.1'
@@ -12,3 +13,4 @@ minimumReleaseAgeExclude:
   - '@earendil-works/pi-schema@1.9.1'
   - '@earendil-works/pi-telemetry@1.9.1'
   - '@earendil-works/pi-tui@1.9.1'
+  - '@gotgenes/pi-permission-system@51.1.1'

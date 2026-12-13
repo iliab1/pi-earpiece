@@ -11,6 +11,8 @@
 - The session gets the spoken conversation, both sides, with your next request or typed message, so it can follow "yeah, do that".
 - The voice knows what the session was doing when you turn it on, and what you type while it is on.
 - The voice tells you what a run reported, or that it failed. Of a long report it is given the end, where the conclusion is, and it keeps to a sentence or two. It is told everything the session wrote in the run, so a late remark doesn't hide what was done.
+- With [`@gotgenes/pi-permission-system`](https://www.npmjs.com/package/@gotgenes/pi-permission-system) installed (Pi only), the voice tells you when the session is waiting for your permission, and the strip shows what for.
+- You can answer a permission question aloud: add `"earpiece"` to that extension's `authorizerChain`, and a plain "yes" or "no" decides, once. Anything else, silence for half a minute, or a muted microphone leaves the question on screen. Questions about paths outside the project are always answered on screen.
 - If OpenAI refuses the voice session (no credit, a bad key), you see why and voice turns off.
 - The first `/voice` downloads LiveKit's `lk` if it isn't installed, so there is nothing to set up by hand. A bar above the prompt shows how far the download is.
 - `/voice settings` chooses the voice and the model, and saves your OpenAI API key.

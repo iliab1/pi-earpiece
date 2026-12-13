@@ -30,6 +30,7 @@ export class VoiceStrip {
   private transcript = new Transcript();
   private started = false;
   private setup: string | undefined;
+  private question: { text: string; how: string } | undefined;
   private muted = false;
   private working = false;
   private userSpeaking = false;
@@ -43,6 +44,11 @@ export class VoiceStrip {
   /** What is taking time before voice can start, such as a download; undefined when it is over. */
   settingUp(what: string | undefined) {
     this.setup = what;
+  }
+
+  /** A permission question that is waiting for the user; undefined when none is. */
+  setQuestion(question: { text: string; how: string } | undefined) {
+    this.question = question;
   }
 
   /** The voice process is up and listening. */
@@ -86,6 +92,8 @@ export class VoiceStrip {
   private state(): [Tone, string, string, string] {
     const off = '/voice off';
     if (!this.started) return ['muted', '○', this.setup ?? 'voice starting…', ''];
+    // The session is held up until the user answers: that comes before everything else.
+    if (this.question) return ['warning', '●', this.question.text, this.question.how];
     if (this.muted) return ['error', '●', 'muted', `${this.muteKey} to talk · ${off}`];
     const hint = `${this.muteKey} mute · ${off}`;
     if (this.userSpeaking) return ['success', '●', 'hearing you', hint];

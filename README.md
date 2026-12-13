@@ -72,6 +72,24 @@ There are two programs: the extension, which runs inside Pi or omp, and the voic
 - **Your session is the brain.** Requests about coding work go to it in your own words. If a run is already going, they steer it.
 - **Failures are spoken too:** a run that ends in an error, or a session that can't take the message.
 
+## Permissions by voice
+
+This needs [`@gotgenes/pi-permission-system`](https://www.npmjs.com/package/@gotgenes/pi-permission-system), which is for Pi only. With it installed and voice on, the voice tells you when the session is waiting for your permission, and the strip above the prompt shows what for. You answer on screen.
+
+To answer aloud, name `earpiece` in that extension's config, `~/.pi/agent/extensions/pi-permission-system/config.json`:
+
+```json
+{ "authorizerChain": ["earpiece"] }
+```
+
+Then the voice asks, for example, "May the session run git push?", and you say yes or no.
+
+- A spoken answer counts once, for that one action. "Always allow" is only on screen.
+- Only a short, plain answer counts: "yes", "go ahead", "no", "don't". If you say both, it is a no. Anything else, or half a minute of silence, puts the question on screen as usual.
+- While the microphone is muted, questions go straight to the screen.
+- Questions about files outside the project are always answered on screen; the permission extension doesn't take another extension's yes for those.
+- The answer is read from the transcript of your words by plain matching, not by the model. A transcript can be wrong, so keep on-screen answers for anything you would not want run by mistake: leave `earpiece` out of the chain, or have your rules `deny` it.
+
 ## Settings
 
 `/voice settings` saves your choice of voice, model, microphone and speakers to `~/.pi-earpiece/settings.json`. It applies the next time you turn voice on.
@@ -93,7 +111,6 @@ Environment variables win over it, including ones in `~/.pi-earpiece/.env` (the 
 
 ## Not done yet
 
-- Permission prompts from the session are not spoken.
 - While the session is working, everything you say is passed to it, a cough or an aside included: the voice can't yet tell an aside from "and don't commit".
 - Installing with `omp plugin install` is untested.
 - macOS only.

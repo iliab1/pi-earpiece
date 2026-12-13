@@ -24,18 +24,19 @@ They talk over a local API on 127.0.0.1, protected by a token. While voice is on
 
 ## What happens when
 
-| When                           | What happens                                                                                                      | Where                                                            |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| You type `/voice`              | The extension starts the voice process and follows its event stream.                                              | `extension/command.ts`, `index.ts`, `extension/voice-process.ts` |
-| Voice starts                   | The voice is told the project and the session's last few messages.                                                | `sessionBrief` in `extension/context.ts`                         |
-| Anyone speaks                  | `turn.partial` and `turn` events; the words appear above the prompt.                                              | `extension/voice-strip.ts`                                       |
-| You ask for coding work        | GPT-Live hands your words over. The voice process sends a `host.request` event and waits up to 4 s for an answer. | `voice/agent.ts`, `voice/host-bridge.ts`                         |
-|                                | The extension sends your words to the session as a 🎤 message and answers with what the voice should say.         | `extension/requests.ts`                                          |
-| A run starts (spoken or typed) | The session is given everything said by voice since its last run, both sides. The voice is told what you typed.   | `Conversation` in `extension/context.ts`, `index.ts`             |
-| A run ends                     | The extension posts the session's last message to `/announce`; the voice tells you at the next pause.             | `runOutcome` in `extension/context.ts`, `voice/announcer.ts`     |
-| You press Option+S             | The microphone is muted or unmuted.                                                                               | `extension/command.ts`, `index.ts`                               |
-| OpenAI refuses the session     | A `voice.error` event; you see the reason, and voice turns off if retrying can't help.                            | `voice/agent.ts`, `index.ts`                                     |
-| Pi or omp dies                 | The voice process notices and shuts itself and `lk` down.                                                         | `voice/watchdog.ts`                                              |
+| When                           | What happens                                                                                                                                                              | Where                                                            |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| You type `/voice`              | The extension starts the voice process and follows its event stream.                                                                                                      | `extension/command.ts`, `index.ts`, `extension/voice-process.ts` |
+| Voice starts                   | The voice is told the project and the session's last few messages.                                                                                                        | `sessionBrief` in `extension/context.ts`                         |
+| Anyone speaks                  | `turn.partial` and `turn` events; the words appear above the prompt.                                                                                                      | `extension/voice-strip.ts`                                       |
+| You ask for coding work        | GPT-Live hands your words over. The voice process sends a `host.request` event and waits up to 4 s for an answer.                                                         | `voice/agent.ts`, `voice/host-bridge.ts`                         |
+|                                | The extension sends your words to the session as a 🎤 message and answers with what the voice should say.                                                                 | `extension/requests.ts`                                          |
+| A run starts (spoken or typed) | The session is given everything said by voice since its last run, both sides. The voice is told what you typed.                                                           | `Conversation` in `extension/context.ts`, `index.ts`             |
+| A run ends                     | The extension posts the session's last message to `/announce`; the voice tells you at the next pause.                                                                     | `runOutcome` in `extension/context.ts`, `voice/announcer.ts`     |
+| You press Option+S             | The microphone is muted or unmuted.                                                                                                                                       | `extension/command.ts`, `index.ts`                               |
+| The session needs permission   | With `@gotgenes/pi-permission-system`: the voice asks (`POST /ask`); a spoken yes or no comes back as `permission.answer`. No clear answer in 30 s: the prompt on screen. | `extension/permissions.ts`, `voice/permission-questions.ts`      |
+| OpenAI refuses the session     | A `voice.error` event; you see the reason, and voice turns off if retrying can't help.                                                                                    | `voice/agent.ts`, `index.ts`                                     |
+| Pi or omp dies                 | The voice process notices and shuts itself and `lk` down.                                                                                                                 | `voice/watchdog.ts`                                              |
 
 ## Files
 
@@ -54,12 +55,14 @@ src/
     voice-strip.ts      the strip above the prompt: what the voice is doing, and the last words
     transcript.ts       the last thing each side said
     session-message.ts  the spoken conversation as a message in the session, and how it is shown
+    permissions.ts      permission questions by voice, with @gotgenes/pi-permission-system if it is there
 
   voice/                the voice process; the only code that imports LiveKit
     main.ts             entry run by `lk`: starts the voice session, the API and the watchdog
     agent.ts            the GPT-Live persona, hand-overs to the session, live transcript
     announcer.ts        holds news until there is a pause in the conversation
     leftover-speech.ts  words GPT-Live heard but did not hand over
+    permission-questions.ts  whether what the user said is a yes or a no to a permission question
     spoken-words.ts     takes sounds like "[cry]" out of the transcript
     host-bridge.ts      sends a request to the extension and waits for its answer
     api-server.ts       the local API
@@ -80,6 +83,7 @@ test/                   vitest; laid out like src/, one file per module
   e2e/                  `pnpm test:e2e`: the real Pi and omp in a terminal (tmux), not part of `pnpm test`
     world.ts            the setup: the host with the extension, a model and a voice that are stand-ins
     voice.e2e.ts        one voice conversation, as seen on screen, by the voice and by the model
+    permissions.e2e.ts  permission questions answered aloud and on screen, with the real permission extension (Pi)
     start.e2e.ts        the extension starting and stopping the voice process through a stand-in `lk`
     standin-voice.ts    the voice process that stand-in `lk` runs
 ```

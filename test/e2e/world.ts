@@ -10,7 +10,7 @@ import {
 import { type Server, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { type ApiServer, startApiServer } from '../../src/voice/api-server.ts';
 import { EventLog } from '../../src/voice/event-log.ts';
 import { HostBridge } from '../../src/voice/host-bridge.ts';
@@ -24,7 +24,7 @@ import { DEVICE_TABLE } from '../helpers/fake-lk.ts';
 //
 // Nothing here talks to OpenAI or opens the microphone.
 
-const REPO = resolve(import.meta.dirname, '../..');
+export const REPO = resolve(import.meta.dirname, '../..');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const onPath = (name: string) => spawnSync('sh', ['-c', `command -v ${name}`]).status === 0;
 
@@ -43,6 +43,9 @@ export interface WorldOptions {
   voiceRunning?: boolean;
   /** What ~/.pi-earpiece/settings.json holds when the host starts. */
   settings?: Record<string, string>;
+  /** Other extensions to load, by path, and files to put in the home folder before the host starts. */
+  extensions?: string[];
+  files?: Record<string, string>;
 }
 
 export async function startWorld(host: HostName, options: WorldOptions = {}) {
@@ -55,6 +58,10 @@ export async function startWorld(host: HostName, options: WorldOptions = {}) {
     mkdirSync(dir, { recursive: true });
   if (options.settings)
     writeFileSync(join(state, 'settings.json'), JSON.stringify(options.settings));
+  for (const [file, content] of Object.entries(options.files ?? {})) {
+    mkdirSync(dirname(join(home, file)), { recursive: true });
+    writeFileSync(join(home, file), content);
+  }
   // Not a real key: the stand-in voice never calls OpenAI.
   writeFileSync(join(state, '.env'), 'OPENAI_API_KEY=sk-e2e-not-a-real-key\n');
 
@@ -67,14 +74,14 @@ export async function startWorld(host: HostName, options: WorldOptions = {}) {
       for await (const chunk of req) body += String(chunk);
       if (!req.url?.includes('completions')) return void res.writeHead(404).end();
       const { messages } = JSON.parse(body) as {
-        messages: { role: string; content: string | { text?: string }[] }[];
+        messages: { role: string; content: string | { text?: string }[] | null }[];
       };
+      const said = (m: (typeof messages)[number]) =>
+        typeof m.content === 'string' ? m.content : (m.content ?? []).map((c) => c.text).join('');
       prompts.push(
         messages
           .filter((m) => m.role === 'user')
-          .map((m) =>
-            typeof m.content === 'string' ? m.content : m.content.map((c) => c.text).join(''),
-          )
+          .map(said)
           .join(' || '),
       );
       const now = mood;
@@ -88,7 +95,27 @@ export async function startWorld(host: HostName, options: WorldOptions = {}) {
         res.write(
           `data: ${JSON.stringify({ id: 'x', object: 'chat.completion.chunk', created: 1, model: 'fake', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`,
         );
-      chunk({ role: 'assistant', content: `Reply ${prompts.length}: fixed the refund bug.` });
+      // Asked to "run `a command`", the model calls bash with it, then says how that went.
+      const last = messages.at(-1)!;
+      const command = last.role === 'user' && /run `([^`]+)`/.exec(said(last))?.[1];
+      if (command) {
+        chunk({
+          role: 'assistant',
+          tool_calls: [
+            {
+              index: 0,
+              id: `call_${prompts.length}`,
+              type: 'function',
+              function: { name: 'bash', arguments: JSON.stringify({ command }) },
+            },
+          ],
+        });
+        chunk({}, 'tool_calls');
+        return void res.end('data: [DONE]\n\n');
+      }
+      if (last.role === 'tool')
+        chunk({ role: 'assistant', content: `The command said: ${said(last)}` });
+      else chunk({ role: 'assistant', content: `Reply ${prompts.length}: fixed the refund bug.` });
       chunk({}, 'stop');
       res.end('data: [DONE]\n\n');
     })();
@@ -164,7 +191,7 @@ exec '${process.execPath}' '${join(REPO, 'test/e2e/standin-voice.ts')}'
     '110',
     '-y',
     '45',
-    `cd '${work}' && env -i ${env} '${command}' --model fake/fake -e '${join(REPO, 'src/index.ts')}'; sleep 600`,
+    `cd '${work}' && env -i ${env} '${command}' --model fake/fake -e '${join(REPO, 'src/index.ts')}'${(options.extensions ?? []).map((e) => ` -e '${e}'`).join('')}; sleep 600`,
   );
 
   /** What is on the screen now, without colours or empty lines. */

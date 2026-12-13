@@ -16,6 +16,7 @@ import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-a
 import { muteKey, registerVoiceCommand } from './extension/command.ts';
 import { Conversation, type RunMessage, runOutcome, sessionBrief } from './extension/context.ts';
 import type { LkProgress } from './extension/lk.ts';
+import { VoicePermissions } from './extension/permissions.ts';
 import { Requests } from './extension/requests.ts';
 import { registerSpokenRenderer, spoken } from './extension/session-message.ts';
 import { VoiceProcess } from './extension/voice-process.ts';
@@ -50,9 +51,20 @@ export default function piEarpiece(pi: ExtensionAPI) {
   const show = () =>
     ui?.setWidget?.(KEY, strip?.render(paint, process.stdout.columns || undefined));
 
+  const permissions = new VoicePermissions(pi, {
+    isOn: () => voice !== undefined,
+    isMuted: () => muted,
+    post: (path, body) => voice?.post(path, body),
+    showQuestion: (question) => {
+      strip?.setQuestion(question);
+      show();
+    },
+  });
+
   const stop = async () => {
     const running = voice;
     voice = undefined;
+    permissions.voiceStopped();
     strip = undefined;
     show();
     await running?.stop();
@@ -85,6 +97,7 @@ export default function piEarpiece(pi: ExtensionAPI) {
       if (isEvent(entry, 'host.request'))
         void requests.handle(entry, (path, body) => connected.post(path, body));
       if (isEvent(entry, 'turn')) conversation.add(entry.role, entry.text, entry.delegated);
+      permissions.handle(entry);
       if (showing.handle(entry) && strip === showing) show();
       if (isEvent(entry, 'voice.error') && !reported.has(entry.message)) {
         reported.add(entry.message);
@@ -152,8 +165,15 @@ export default function piEarpiece(pi: ExtensionAPI) {
     setMuted: (ctx, to) => (from(ctx), setMuted(to)),
   });
 
-  pi.on('session_start', (_event, ctx) => from(ctx));
-  pi.on('session_shutdown', () => stop());
+  pi.on('session_start', (_event, ctx) => {
+    from(ctx);
+    try {
+      permissions.register(ctx.sessionManager.getSessionId());
+    } catch {
+      // a host without session ids
+    }
+  });
+  pi.on('session_shutdown', () => (permissions.dispose(), stop()));
   // Every run starts knowing what was said by voice since the last one.
   pi.on('before_agent_start', (event) => {
     const prompt = (event as { prompt?: string }).prompt;
