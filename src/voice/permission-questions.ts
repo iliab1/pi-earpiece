@@ -92,11 +92,16 @@ export function classify(text: string): Answer | undefined {
   return agreed && !rest.trim() ? 'yes' : undefined;
 }
 
+/** Within this long, the same words again are the same words arriving a second way. */
+const REPEAT_MS = 3000;
+
 export class PermissionQuestions {
   /** Questions the voice has asked aloud and nobody has answered, oldest first. */
   private open: string[] = [];
   /** The last answer, so the same words arriving a second way are not read again. */
   private last: { id: string; answer: Answer; said: string; at: number } | undefined;
+  /** Whether another question was asked aloud after that answer. */
+  private askedSince = false;
   private now: () => number;
 
   constructor(now: () => number = Date.now) {
@@ -105,7 +110,9 @@ export class PermissionQuestions {
 
   /** The voice has started asking this question aloud: an answer counts from now on. */
   asked(id: string) {
-    if (!this.open.includes(id)) this.open.push(id);
+    if (this.open.includes(id)) return;
+    this.open.push(id);
+    this.askedSince = true;
   }
 
   /** The question was answered another way, or given up on. */
@@ -121,13 +128,17 @@ export class PermissionQuestions {
    */
   heard(text: string): { id: string; answer: Answer; fresh: boolean } | undefined {
     const said = words(text);
-    if (this.last && this.last.said === said && this.now() - this.last.at < 10_000)
+    // The second arrival comes within a second or so. After that, the same word said
+    // once a new question has been asked is the answer to that one: "yep", then "yep".
+    const since = this.last && this.last.said === said ? this.now() - this.last.at : Infinity;
+    if (this.last && (since < REPEAT_MS || (since < 10_000 && !this.askedSince)))
       return { id: this.last.id, answer: this.last.answer, fresh: false };
     const id = this.open[0];
     const answer = id === undefined ? undefined : classify(text);
     if (id === undefined || !answer) return undefined;
     this.close(id);
     this.last = { id, answer, said, at: this.now() };
+    this.askedSince = false;
     return { id, answer, fresh: true };
   }
 }

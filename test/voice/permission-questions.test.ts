@@ -67,6 +67,28 @@ describe('PermissionQuestions: which question an answer is for', () => {
     expect(questions.heard('Yes.')).toEqual({ id: 'q2', answer: 'yes', fresh: true });
   });
 
+  it('takes the same word again as the answer to the next question, asked meanwhile', () => {
+    let now = 0;
+    const questions = new PermissionQuestions(() => now);
+    questions.asked('q1');
+    expect(questions.heard('Yep')).toMatchObject({ id: 'q1', fresh: true });
+    now = 1500;
+    questions.asked('q2'); // the voice starts asking the next one
+    now = 2000;
+    expect(questions.heard('Yep')).toMatchObject({ id: 'q1', fresh: false }); // the first, again
+    now = 6500;
+    expect(questions.heard('Yep')).toEqual({ id: 'q2', answer: 'yes', fresh: true });
+  });
+
+  it('still knows a late repeat when no other question was asked', () => {
+    let now = 0;
+    const questions = new PermissionQuestions(() => now);
+    questions.asked('q1');
+    questions.heard('Yep');
+    now = 6000;
+    expect(questions.heard('Yep')).toMatchObject({ id: 'q1', fresh: false });
+  });
+
   it('leaves the question open when what was said is neither yes nor no', () => {
     const questions = new PermissionQuestions();
     questions.asked('q1');
