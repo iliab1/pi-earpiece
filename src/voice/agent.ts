@@ -143,9 +143,9 @@ export class VoiceAgent extends voice.Agent {
       if (e.item.type !== 'message') return;
       const item = e.item;
       // A cry or a cough is in the transcript as "[cry]": not something the user said.
-      const text =
-        item.role === 'user' ? withoutNoise(item.textContent ?? '') : (item.textContent ?? '');
-      if (item.role === 'user' && !text.trim()) return;
+      // The voice's own "[chuckle]" is not words either.
+      const text = withoutNoise(item.textContent ?? '');
+      if (!text.trim()) return;
       // The part of it a delegation already carried: the host session has those words
       // as a request of its own, so the extension leaves them out of the conversation.
       const delegated = item.role === 'user' ? this.leftover.userTurn(text) : '';
@@ -254,9 +254,10 @@ export class LiveTranscriptOutput {
   async captureText(chunk: string | { text: string }): Promise<void> {
     this.text += typeof chunk === 'string' ? chunk : chunk.text;
     const now = Date.now();
-    if (now - this.lastSent < this.everyMs || !this.text.trim()) return;
+    const text = withoutNoise(this.text);
+    if (now - this.lastSent < this.everyMs || !text.trim()) return;
     this.lastSent = now;
-    this.log.log('turn.partial', { role: 'assistant', text: this.text });
+    this.log.log('turn.partial', { role: 'assistant', text });
   }
 
   flush(): void {

@@ -7,6 +7,12 @@ describe('withoutNoise: sounds the transcript marks in brackets', () => {
     expect(withoutNoise('Fix it [laughs] please [sigh]')).toBe('Fix it please');
   });
 
+  it("takes the voice's own sounds out of what it said", () => {
+    expect(withoutNoise(' Pretty good here, [chuckle] hanging out.')).toBe(
+      'Pretty good here, hanging out.',
+    );
+  });
+
   it('leaves nothing of a turn that was only a sound', () => {
     expect(withoutNoise('[cry]')).toBe('');
     expect(withoutNoise(' [ coughing ] ')).toBe('');

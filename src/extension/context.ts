@@ -48,7 +48,8 @@ export class Conversation {
    */
   add(role: string, text: string, delegated?: string) {
     if (role !== 'user' && role !== 'assistant') return;
-    let said = flat(text);
+    // A turn can start with the full stop of the one before it.
+    let said = afterCut(flat(text));
     const carried = delegated ? flat(delegated) : '';
     // A hand-over can come mid-sentence: what follows it is all that is left to tell.
     if (carried && said.startsWith(carried)) said = afterCut(said.slice(carried.length));

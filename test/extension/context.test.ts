@@ -80,6 +80,13 @@ describe('Conversation: what the session is told', () => {
     expect(conversation.take()).not.toMatch(/keep the API/);
   });
 
+  it('leaves out an utterance that began with the full stop of the one before', () => {
+    conversation.add('user', 'Oh');
+    conversation.add('user', '. Yeah and no commits yet');
+    conversation.requested(['Oh', 'Yeah and no commits yet']);
+    expect(conversation.take()).not.toMatch(/commits/);
+  });
+
   it('leaves out only what the user said, and only as often as it was carried', () => {
     conversation.add('user', 'Yes.');
     conversation.add('assistant', 'Yes.');
