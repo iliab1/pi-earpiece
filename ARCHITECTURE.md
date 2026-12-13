@@ -105,6 +105,7 @@ Everything is in `~/.pi-earpiece/` (or `PI_EARPIECE_HOME`):
 
 - Nothing in `src/index.ts`, `src/extension/` or `src/shared/` imports a dependency.
 - Only `src/voice/` imports LiveKit.
+- The published package carries the voice process built to JavaScript in `dist/` (`pnpm build`, run by `npm pack`), because Node does not run TypeScript from inside `node_modules`. A checkout runs `src/` directly. The extension always ships as source; Pi and omp run TypeScript themselves.
 - A new event or API route goes in `src/shared/protocol.ts` first, so both sides are typed against it.
 - The voice process waits 4 s for an answer to a request, so the extension answers within 2 s and reports how the run went later. If neither the host nor a run has taken the message by then, the voice says it was sent, not that work has started.
 - A stopped `VoiceProcess` delivers no events and sends no commands, so nothing downstream has to ask which process an event came from.

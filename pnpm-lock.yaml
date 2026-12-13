@@ -23,6 +23,9 @@ importers:
       dotenv:
         specifier: 17.4.2
         version: 17.4.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
     devDependencies:
       '@commitlint/cli':
         specifier: 21.3.0

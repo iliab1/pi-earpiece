@@ -1,0 +1,13 @@
+{
+  // Builds the voice process to JavaScript for the published package: Node does not
+  // run TypeScript from inside node_modules. The extension is loaded by Pi or omp,
+  // which run TypeScript themselves, so it ships as source.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["src/voice", "src/shared"]
+}

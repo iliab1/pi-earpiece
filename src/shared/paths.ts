@@ -8,8 +8,13 @@ import { fileURLToPath } from 'node:url';
 /** Where this package is installed. */
 export const PACKAGE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-/** The voice process's entry point, relative to the package root. */
-export const VOICE_ENTRY = 'src/voice/main.ts';
+/**
+ * The voice process's entry point, relative to the package root. Node does not run
+ * TypeScript from inside node_modules, so an installed package runs the built copy.
+ */
+export const VOICE_ENTRY = /[\\/]node_modules[\\/]/.test(PACKAGE_ROOT)
+  ? 'dist/voice/main.js'
+  : 'src/voice/main.ts';
 
 /** Runtime state: the voice process's port and token, its log, event logs, settings, and an optional .env. */
 export const STATE_DIR = process.env.PI_EARPIECE_HOME ?? join(homedir(), '.pi-earpiece');

@@ -1,7 +1,7 @@
 {
   "name": "pi-earpiece",
   "version": "0.1.0",
-  "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Talk to your Pi or omp session: full-duplex voice for the coding agent you already have open.",
   "keywords": [
@@ -23,9 +23,11 @@
   },
   "files": [
     "src",
+    "dist",
     "README.md",
     "ARCHITECTURE.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -34,6 +36,8 @@
     "format:check": "prettier --check .",
     "test": "vitest --run",
     "check": "pnpm typecheck && pnpm lint && pnpm format:check && pnpm test",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "prepare": "husky || true"
   },
   "engines": {
@@ -44,7 +48,8 @@
     "@livekit/agents-plugin-openai": "1.11.1",
     "@livekit/agents-plugin-silero": "1.11.1",
     "@livekit/rtc-node": "0.13.35",
-    "dotenv": "17.4.2"
+    "dotenv": "17.4.2",
+    "zod": "4.6.7"
   },
   "peerDependencies": {
     "@earendil-works/pi-coding-agent": "*"

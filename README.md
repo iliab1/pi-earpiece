@@ -11,10 +11,19 @@ omp; spoken conversations through it have had only a first try.
 
 - macOS
 - Node 24 or newer
-- The [LiveKit CLI](https://docs.livekit.io/home/cli/) (`lk`), which provides the microphone, speakers and echo cancellation
 - An OpenAI API key for the voice model. The voice model has no sign-in option; your session's own model and sign-in are whatever Pi or omp already use.
 
 Add the key with `/voice settings` once the extension is running (below). It is saved to `~/.pi-earpiece/.env`, readable only by you, and the menu never shows it. omp hides it as you paste it; Pi doesn't. If `OPENAI_API_KEY` is already set where you start Pi or omp, that one is used.
+
+## Install
+
+```bash
+pi install npm:pi-earpiece
+```
+
+Then `/voice settings` to add your OpenAI key, and `/voice` to talk.
+
+The first `/voice` downloads the [LiveKit CLI](https://docs.livekit.io/home/cli/) (`lk`, about 40 MB), which provides the microphone, speakers and echo cancellation. It comes from LiveKit's release on GitHub, is checked against that release's checksum, and goes into `~/.pi-earpiece/bin`. If you already have `lk` (`brew install livekit-cli`), that one is used and nothing is downloaded.
 
 ## Run it from a checkout
 
