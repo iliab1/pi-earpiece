@@ -19,11 +19,11 @@ describe('/voice', () => {
 
   it('turns voice on, then off', async () => {
     await host.command('');
-    expect(host.ui.notices).toEqual(['Voice on. Just talk.']);
-    expect(host.ui.status).toBe('voice on (alt+s to mute)');
+    expect(host.ui.notices).toEqual([]);
+    expect(host.ui.state).toBe('● listening   alt+s mute · /voice off');
     await host.command('');
-    expect(host.ui.notices).toEqual(['Voice on. Just talk.', 'Voice off.']);
-    expect(host.ui.status).toBeUndefined();
+    expect(host.ui.notices).toEqual(['Voice off.']);
+    expect(host.ui.widget).toBeUndefined();
   });
 
   it('does nothing for "on" when it is on, or "off" when it is off', async () => {
@@ -31,13 +31,13 @@ describe('/voice', () => {
     expect(host.ui.notices).toEqual([]);
     await host.command('on');
     await host.command('on');
-    expect(host.ui.notices).toEqual(['Voice on. Just talk.']);
+    expect(host.ui.notices).toEqual([]);
   });
 
   it('shows the valid commands for a mistyped one, and leaves voice off', async () => {
     await host.command('setings');
     expect(host.ui.notices).toEqual(['Use /voice, /voice mute, /voice unmute or /voice settings.']);
-    expect(host.ui.status).toBeUndefined();
+    expect(host.ui.widget).toBeUndefined();
   });
 
   it('suggests its options as you type', () => {
@@ -50,7 +50,7 @@ describe('/voice', () => {
     writeFileSync(host.settingsFile, '{"voice":');
     await host.command('');
     expect(host.ui.notices).toEqual([expect.stringMatching(/settings\.json is not valid/)]);
-    expect(host.ui.status).toBeUndefined();
+    expect(host.ui.widget).toBeUndefined();
   });
 });
 
@@ -72,9 +72,9 @@ describe('muting the microphone', () => {
   it('follows /voice mute and /voice unmute', async () => {
     await host.command('on');
     await host.command('mute');
-    expect(host.ui.status).toBe('voice muted (alt+s to talk)');
+    expect(host.ui.state).toBe('● muted   alt+s to talk · /voice off');
     await host.command('unmute');
-    expect(host.ui.status).toBe('voice on (alt+s to mute)');
+    expect(host.ui.state).toBe('● listening   alt+s mute · /voice off');
     expect(host.voice.mutes).toEqual([true, false]);
   });
 
@@ -92,7 +92,7 @@ describe('muting the microphone', () => {
     await host.pressKey('alt+s');
     await host.command('off');
     await host.command('on');
-    expect(host.ui.status).toBe('voice on (alt+s to mute)');
+    expect(host.ui.state).toBe('● listening   alt+s mute · /voice off');
     await host.pressKey('alt+s');
     expect(host.voice.mutes).toEqual([true, true]);
   });
@@ -103,11 +103,11 @@ describe('muting the microphone', () => {
     expect(host.ui.notices).toEqual(Array(2).fill('Voice is off. Turn it on with /voice.'));
   });
 
-  it('keeps the status as it was when the microphone cannot be reached', async () => {
+  it('keeps the strip as it was when the microphone cannot be reached', async () => {
     await host.command('on');
     host.voice.ready = false;
     await host.command('mute');
     expect(host.ui.notices.at(-1)).toBe("Couldn't reach the microphone. Try again.");
-    expect(host.ui.status).toBe('voice on (alt+s to mute)');
+    expect(host.ui.state).toBe('● listening   alt+s mute · /voice off');
   });
 });

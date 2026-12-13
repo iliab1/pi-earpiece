@@ -35,7 +35,17 @@ Then in the session:
 
 Option+S mutes and unmutes the microphone without typing a command; Ctrl+] does the same in terminals where Option doesn't act as Alt.
 
-While voice is on, the last few things you and the voice said are shown above the prompt. A message that starts with 🎤 is something you said that went to the session; small talk stays with the voice until the next run.
+While voice is on, a strip above the prompt shows what the voice is doing and the last thing each of you said:
+
+```
+ ● listening   alt+s mute · /voice off
+ you    why is checkout slow?
+ voice  Want me to have the session look?
+```
+
+The first line changes with what is happening: `hearing you`, `speaking`, `session working`, and `muted` in red.
+
+The spoken conversation the session is given shows as one line, `voice  2 lines of the conversation shared with the session`; expand tool output (Ctrl+O) to read it. A message that starts with 🎤 is something you said that went to the session; small talk stays with the voice until the next run.
 
 The two share context. When a run starts, the session is given everything said by voice since the last one, both sides, as an "earpiece" message that is saved with the session. The voice is told what the session was doing when you turn voice on, what you type while it is on, and what each run reported (the first 1,000 characters of its last message).
 

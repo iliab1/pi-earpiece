@@ -39,7 +39,14 @@ export class FakeUI {
   notices: string[] = [];
   /** The lines above the prompt. */
   widget: string[] | undefined;
-  status: string | undefined;
+  /** The first of those lines: what the voice is doing. */
+  get state() {
+    return this.widget?.[0];
+  }
+  /** The rest: who said what. */
+  get said() {
+    return this.widget?.slice(1);
+  }
   /** Picks the first option that starts with the next answer; no answer dismisses the menu. */
   select = async (_title: string, options: string[]) => {
     this.shown.push(options);
@@ -49,7 +56,6 @@ export class FakeUI {
   input = async () => this.answers.shift();
   notify = (text: string) => void this.notices.push(text);
   setWidget = (_key: string, lines?: string[]) => void (this.widget = lines);
-  setStatus = (_key: string, text?: string) => void (this.status = text);
 }
 
 export async function startFakeHost({ voiceRunning = true } = {}) {
@@ -60,6 +66,7 @@ export async function startFakeHost({ voiceRunning = true } = {}) {
   const handlers = new Map<string, Handler>();
   const shortcuts = new Map<string, Handler>();
   let command!: { handler: Handler; getArgumentCompletions: Handler };
+  let renderer: Handler | undefined;
   const sendUserMessage = vi.fn<(text: string, options?: unknown) => unknown>();
   const sendMessage = vi.fn<(message: { content: string }, options?: unknown) => void>();
   /** The session's messages so far. */
@@ -76,6 +83,7 @@ export async function startFakeHost({ voiceRunning = true } = {}) {
     on: (event: string, handler: Handler) => handlers.set(event, handler),
     registerCommand: (_name: string, c: typeof command) => (command = c),
     registerShortcut: (key: string, s: { handler: Handler }) => shortcuts.set(key, s.handler),
+    registerMessageRenderer: (_type: string, r: Handler) => (renderer = r),
     sendUserMessage,
     sendMessage,
   } as never);
@@ -97,6 +105,11 @@ export async function startFakeHost({ voiceRunning = true } = {}) {
     voice,
     log,
     bridge,
+    /** How the host shows one of the extension's messages, `width` columns wide. */
+    shows: (content: string, expanded = false, width = 80) =>
+      (
+        call(renderer, { content }, { expanded }, undefined) as { render(w: number): string[] }
+      ).render(width),
     /** Type `/voice <args>`. */
     command: async (args = '') => call(command.handler, args, ctx),
     /** What the host suggests after `/voice <typed>`. */

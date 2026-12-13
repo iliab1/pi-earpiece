@@ -5,7 +5,8 @@
 - `/voice` turns on full-duplex voice for the open Pi or omp session; `/voice mute` and `/voice unmute` control the microphone.
 - Option+S (or Ctrl+]) mutes and unmutes the microphone.
 - Spoken requests go to the session in your own words and steer a run that is already going. If the session hasn't picked a request up, the voice says that, rather than that work has started.
-- What you and the voice say is shown above the prompt as it is spoken. Requests passed to the session start with 🎤.
+- A strip above the prompt shows what the voice is doing (listening, hearing you, speaking, session working, muted) and the last thing each of you said. Requests passed to the session start with 🎤.
+- The spoken conversation given to the session is one line in the session; expand tool output to read it.
 - Sounds the transcript marks, like "[cry]" or "[laughs]", are left out of what is shown and of what the session gets.
 - The session gets the spoken conversation, both sides, with your next request or typed message, so it can follow "yeah, do that".
 - The voice knows what the session was doing when you turn it on, and what you type while it is on.

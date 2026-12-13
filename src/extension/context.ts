@@ -21,6 +21,10 @@ const INTRO =
 
 const MAX_CHARS = 3000;
 
+/** Heads what was said, in the message for the session. */
+const SAID =
+  "Said in the voice conversation since your last message (the user's request itself is a separate message):";
+
 /** One utterance as it is compared and stored: whitespace is the only difference allowed. */
 const flat = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -79,11 +83,24 @@ export class Conversation {
       parts.push(INTRO);
     }
     if (said)
-      parts.push(
-        `Said in the voice conversation since your last message (the user's request itself is a separate message):\n${said.length > MAX_CHARS ? `…${said.slice(-MAX_CHARS)}` : said}`,
-      );
+      parts.push(`${SAID}\n${said.length > MAX_CHARS ? `…${said.slice(-MAX_CHARS)}` : said}`);
     return parts.join('\n\n');
   }
+}
+
+/** What was said, out of a message `take` made: for showing it without the explanation. */
+export function spokenLines(message: string): { who: 'you' | 'voice'; text: string }[] {
+  const at = message.indexOf(SAID);
+  if (at < 0) return [];
+  return message
+    .slice(at + SAID.length)
+    .split('\n')
+    .flatMap((line) => {
+      const said = /^(…?)(User|Voice assistant): (.*)$/.exec(line);
+      // A line cut at the limit starts mid-sentence, with nobody named.
+      if (!said) return line.trim() ? [{ who: 'voice' as const, text: line.trim() }] : [];
+      return [{ who: said[2] === 'User' ? ('you' as const) : ('voice' as const), text: said[3]! }];
+    });
 }
 
 // ---- For the voice ----

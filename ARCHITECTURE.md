@@ -28,7 +28,7 @@ They talk over a local API on 127.0.0.1, protected by a token. While voice is on
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | You type `/voice`              | The extension starts the voice process and follows its event stream.                                              | `extension/command.ts`, `index.ts`, `extension/voice-process.ts` |
 | Voice starts                   | The voice is told the project and the session's last few messages.                                                | `sessionBrief` in `extension/context.ts`                         |
-| Anyone speaks                  | `turn.partial` and `turn` events; the words appear above the prompt.                                              | `extension/transcript.ts`                                        |
+| Anyone speaks                  | `turn.partial` and `turn` events; the words appear above the prompt.                                              | `extension/voice-strip.ts`                                       |
 | You ask for coding work        | GPT-Live hands your words over. The voice process sends a `host.request` event and waits up to 4 s for an answer. | `voice/agent.ts`, `voice/host-bridge.ts`                         |
 |                                | The extension sends your words to the session as a 🎤 message and answers with what the voice should say.         | `extension/requests.ts`                                          |
 | A run starts (spoken or typed) | The session is given everything said by voice since its last run, both sides. The voice is told what you typed.   | `Conversation` in `extension/context.ts`, `index.ts`             |
@@ -50,7 +50,9 @@ src/
     voice-process.ts    starts and stops the voice process, follows its events, calls its API
     requests.ts         a spoken request -> a message to the session, and the answer back
     context.ts          what each side is told about the other
-    transcript.ts       the lines above the prompt
+    voice-strip.ts      the strip above the prompt: what the voice is doing, and the last words
+    transcript.ts       the last thing each side said
+    session-message.ts  the spoken conversation as a message in the session, and how it is shown
 
   voice/                the voice process; the only code that imports LiveKit
     main.ts             entry run by `lk`: starts the voice session, the API and the watchdog

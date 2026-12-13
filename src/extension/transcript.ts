@@ -1,13 +1,11 @@
 import type { StreamEntry } from '../shared/protocol.ts';
 
-// The spoken conversation, as the few lines shown above the prompt while voice is on.
+// The spoken conversation, as the last thing each side said. voice-strip.ts shows it.
 
-const LABELS = { user: '🎤 You:', assistant: '🔊 Voice:' } as const;
-type Role = keyof typeof LABELS;
+const ROLES = ['user', 'assistant'] as const;
+type Role = (typeof ROLES)[number];
 
-const MAX_LINES = 4;
-/** A long line keeps its end, where the new words are. */
-const MAX_CHARS = 240;
+const MAX_LINES = 2;
 
 interface Line {
   role: Role;
@@ -24,7 +22,7 @@ export class Transcript {
   add(entry: StreamEntry): boolean {
     if (entry.type !== 'turn' && entry.type !== 'turn.partial') return false;
     const { role, text } = entry as StreamEntry & { role: string; text: string };
-    if (!(role in LABELS) || !text.trim()) return false;
+    if (!ROLES.includes(role as Role) || !text.trim()) return false;
 
     // One pause splits what someone says into several turns: keep them on one line.
     // The two can also talk at once, so an unfinished line isn't always the last one.
@@ -42,10 +40,11 @@ export class Transcript {
     return true;
   }
 
-  render(): string[] {
-    return this.lines.map(({ role, text, live }) => {
-      const said = (text + live).replace(/\s+/g, ' ').trim();
-      return `${LABELS[role]} ${said.length > MAX_CHARS ? `…${said.slice(-MAX_CHARS)}` : said}`;
-    });
+  /** Who said what, oldest first. */
+  said(): { role: Role; text: string }[] {
+    return this.lines.map(({ role, text, live }) => ({
+      role,
+      text: (text + live).replace(/\s+/g, ' ').trim(),
+    }));
   }
 }

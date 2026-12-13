@@ -1,15 +1,13 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import type { HostRequest } from '../shared/protocol.ts';
 import type { Conversation } from './context.ts';
+import { spoken } from './session-message.ts';
 
 // A spoken request: pass the user's words to the session as a message, and tell
 // the voice process what to say about it.
 
 /** How long to wait for the session to take a message. Less than the voice process waits for our reply (4 s). */
 const ACCEPT_MS = 2000;
-
-/** How the spoken conversation is stored in the session. */
-export const spoken = (content: string) => ({ customType: 'earpiece', content, display: true });
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 

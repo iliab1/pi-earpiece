@@ -213,7 +213,7 @@ describe('context shared while voice is on', () => {
     ((await host.emit('before_agent_start', { prompt })) as { message?: { content: string } })
       ?.message?.content;
   const heardByExtension = (lines: number) =>
-    vi.waitFor(() => expect(host.ui.widget).toHaveLength(lines));
+    vi.waitFor(() => expect(host.ui.said).toHaveLength(lines));
 
   beforeEach(async () => {
     host = await startFakeHost();

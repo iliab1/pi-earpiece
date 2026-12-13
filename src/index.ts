@@ -5,7 +5,7 @@
 // has GPT-Live, the microphone and the speakers:
 //
 //   you speak     -> `host.request` event           -> a message to the session (requests.ts)
-//   anyone talks  -> `turn` and `turn.partial`      -> shown above the prompt (transcript.ts)
+//   anyone talks  -> `turn` and `turn.partial`      -> shown above the prompt (voice-strip.ts)
 //   a run starts  -> what was said since the last one goes into its context (context.ts)
 //   a run ends    -> POST /announce                 -> the voice tells you (context.ts)
 //
@@ -15,13 +15,14 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { MUTE_KEY, registerVoiceCommand } from './extension/command.ts';
 import { Conversation, type RunMessage, runOutcome, sessionBrief } from './extension/context.ts';
-import { Requests, spoken } from './extension/requests.ts';
-import { Transcript } from './extension/transcript.ts';
+import { Requests } from './extension/requests.ts';
+import { registerSpokenRenderer, spoken } from './extension/session-message.ts';
 import { VoiceProcess } from './extension/voice-process.ts';
+import { type Paint, VoiceStrip } from './extension/voice-strip.ts';
 import { type StreamEntry, isEvent } from './shared/protocol.ts';
 import { getSetting } from './shared/settings.ts';
 
-/** Our status line and our lines above the prompt. */
+/** Our lines above the prompt. */
 const KEY = 'earpiece';
 
 /** OpenAI errors that trying again won't fix. */
@@ -35,21 +36,29 @@ export default function piEarpiece(pi: ExtensionAPI) {
   const conversation = new Conversation();
   const requests = new Requests(pi, conversation);
 
-  const status = (text: string | undefined) => ui?.setStatus?.(KEY, text);
-  const showMuted = () =>
-    status(muted ? `voice muted (${MUTE_KEY} to talk)` : `voice on (${MUTE_KEY} to mute)`);
+  /** What is above the prompt while voice is on, or starting. */
+  let strip: VoiceStrip | undefined;
+  let working = false;
+  const paint: Paint = (tone, text) => {
+    try {
+      return ui?.theme?.fg(tone, text) ?? text;
+    } catch {
+      return text; // a theme without this colour
+    }
+  };
+  const show = () =>
+    ui?.setWidget?.(KEY, strip?.render(paint, process.stdout.columns || undefined));
 
   const stop = async () => {
     const running = voice;
     voice = undefined;
-    ui?.setWidget?.(KEY, undefined);
-    status(undefined);
+    strip = undefined;
+    show();
     await running?.stop();
   };
 
   /** A voice process whose events go to the right piece. */
-  const connect = () => {
-    const transcript = new Transcript();
+  const connect = (showing: VoiceStrip) => {
     const reported = new Set<string>(); // it retries, and fails the same way each time
     // A stopped VoiceProcess delivers nothing, so every entry here is from a live one
     // and is answered through the process that raised it.
@@ -57,7 +66,7 @@ export default function piEarpiece(pi: ExtensionAPI) {
       if (isEvent(entry, 'host.request'))
         void requests.handle(entry, (path, body) => connected.post(path, body));
       if (isEvent(entry, 'turn')) conversation.add(entry.role, entry.text, entry.delegated);
-      if (transcript.add(entry)) ui?.setWidget?.(KEY, transcript.render());
+      if (showing.handle(entry) && strip === showing) show();
       if (isEvent(entry, 'voice.error') && !reported.has(entry.message)) {
         reported.add(entry.message);
         const hopeless = HOPELESS.test(entry.code);
@@ -69,8 +78,9 @@ export default function piEarpiece(pi: ExtensionAPI) {
   };
 
   const start = async (ctx: ExtensionContext) => {
-    const starting = connect();
-    status('voice starting…');
+    const showing = (strip = new VoiceStrip(MUTE_KEY));
+    const starting = connect(showing);
+    show();
     try {
       // A broken settings file would stop the voice process: say so here.
       getSetting('voice');
@@ -78,12 +88,15 @@ export default function piEarpiece(pi: ExtensionAPI) {
       await starting.start();
     } catch (err) {
       await starting.stop();
-      status(undefined);
+      if (strip === showing) strip = undefined;
+      show();
       ui?.notify?.((err as Error).message, 'error');
       return;
     }
     voice = starting;
     muted = false;
+    showing.ready();
+    showing.setWorking(working);
     conversation.voiceOn();
     try {
       const messages = ctx.sessionManager
@@ -94,8 +107,7 @@ export default function piEarpiece(pi: ExtensionAPI) {
     } catch {
       // no session to describe
     }
-    showMuted();
-    ui?.notify?.('Voice on. Just talk.', 'info');
+    show();
   };
 
   const setMuted = async (to = !muted) => {
@@ -103,11 +115,13 @@ export default function piEarpiece(pi: ExtensionAPI) {
     const done = (await voice.post('/voice/mute', { muted: to })) as { ok?: boolean } | undefined;
     if (!done?.ok) return void ui?.notify?.("Couldn't reach the microphone. Try again.", 'warning');
     muted = to;
-    showMuted();
+    strip?.setMuted(to);
+    show();
   };
 
   /** Dialogs go to the screen of whoever called last. */
   const from = (ctx: ExtensionContext) => void (ui = ctx.ui ?? ui);
+  registerSpokenRenderer(pi);
   registerVoiceCommand(pi, {
     isOn: () => voice !== undefined,
     start: (ctx) => (from(ctx), start(ctx)),
@@ -133,8 +147,14 @@ export default function piEarpiece(pi: ExtensionAPI) {
     const said = conversation.take();
     return said ? { message: spoken(said) } : undefined;
   });
-  pi.on('agent_start', () => requests.runStarted());
+  const run = (going: boolean) => {
+    working = going;
+    strip?.setWorking(going);
+    show();
+  };
+  pi.on('agent_start', () => (run(true), requests.runStarted()));
   pi.on('agent_end', (event) => {
+    run(false);
     requests.runEnded();
     const outcome = runOutcome(event.messages);
     if (voice && outcome) void voice.post('/announce', { text: outcome });
