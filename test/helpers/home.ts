@@ -17,6 +17,7 @@ export function tempHome() {
     'PI_EARPIECE_INPUT_DEVICE',
     'PI_EARPIECE_OUTPUT_DEVICE',
     'PI_EARPIECE_ECHO_CANCELLATION',
+    'PI_EARPIECE_MUTE_KEY',
     'OPENAI_API_KEY',
   ])
     vi.stubEnv(name, undefined);

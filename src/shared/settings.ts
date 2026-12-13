@@ -12,6 +12,8 @@ export const SETTINGS = {
   output: { env: 'PI_EARPIECE_OUTPUT_DEVICE', fallback: '' },
   /** `on` or `off`. Off is only for headphones: without it the voice hears itself. */
   echoCancellation: { env: 'PI_EARPIECE_ECHO_CANCELLATION', fallback: 'on' },
+  /** The key that mutes and unmutes, as the host names keys: `alt+s`, `ctrl+]`, `f8`. */
+  muteKey: { env: 'PI_EARPIECE_MUTE_KEY', fallback: 'alt+s' },
 } as const;
 
 export type SettingName = keyof typeof SETTINGS;

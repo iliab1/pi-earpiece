@@ -33,7 +33,7 @@ Then in the session:
 | `/voice unmute`   | Listen again                                                          |
 | `/voice settings` | Choose the voice, model, microphone and speakers; add your OpenAI key |
 
-Option+S mutes and unmutes the microphone without typing a command; Ctrl+] does the same in terminals where Option doesn't act as Alt.
+Option+S mutes and unmutes the microphone without typing a command. If Option doesn't act as Alt in your terminal, or the key is taken, choose another under Mute key in `/voice settings`; it works from the next start of Pi or omp.
 
 While voice is on, a strip above the prompt shows what the voice is doing and the last thing each of you said:
 
@@ -79,6 +79,7 @@ Environment variables win over it, including ones in `~/.pi-earpiece/.env` (the 
 | `PI_EARPIECE_INPUT_DEVICE`      | system default   | The microphone, by name                  |
 | `PI_EARPIECE_OUTPUT_DEVICE`     | system default   | The speakers, by name                    |
 | `PI_EARPIECE_ECHO_CANCELLATION` | `on`             | `off` turns echo cancellation off        |
+| `PI_EARPIECE_MUTE_KEY`          | `alt+s`          | The key that mutes and unmutes           |
 | `PI_EARPIECE_HOME`              | `~/.pi-earpiece` | Where the logs, settings and `.env` live |
 
 ## Not done yet

@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import type { InputMode } from '../../src/shared/protocol.ts';
 import { type ApiServer, startApiServer } from '../../src/voice/api-server.ts';
@@ -58,8 +59,10 @@ export class FakeUI {
   setWidget = (_key: string, lines?: string[]) => void (this.widget = lines);
 }
 
-export async function startFakeHost({ voiceRunning = true } = {}) {
+/** `settings` is what the settings file holds when the host loads the extension. */
+export async function startFakeHost({ voiceRunning = true, settings = {} } = {}) {
   const paths = tempHome();
+  if (Object.keys(settings).length) writeFileSync(paths.settingsFile, JSON.stringify(settings));
   const { default: piEarpiece } = await import('../../src/index.ts');
 
   const ui = new FakeUI();

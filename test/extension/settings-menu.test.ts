@@ -64,6 +64,37 @@ describe('/voice settings: microphone and speakers', () => {
   });
 });
 
+describe('/voice settings: the mute key', () => {
+  it('saves a key from the list and says when it starts to work', async () => {
+    host.ui.answers = ['Mute key', 'f8', 'Done'];
+    await host.command('settings');
+    expect(host.ui.shown[1]).toEqual([
+      'alt+s (default; Option+S on a Mac) ✓',
+      'alt+m',
+      'ctrl+] (if Option does not act as Alt in your terminal)',
+      'f8',
+      'Other…',
+    ]);
+    expect(saved()).toEqual({ muteKey: 'f8' });
+    expect(host.ui.notices).toEqual(['f8 mutes and unmutes once you restart Pi or omp.', 'Saved.']);
+  });
+
+  it('takes a typed key however it is spaced and cased', async () => {
+    host.ui.answers = ['Mute key', 'Other', ' Ctrl + Shift+M ', 'Done'];
+    await host.command('settings');
+    expect(saved()).toEqual({ muteKey: 'ctrl+shift+m' });
+  });
+
+  it('refuses something that is not a key, and saves nothing', async () => {
+    host.ui.answers = ['Mute key', 'Other', 'mute please', 'Done'];
+    await host.command('settings');
+    expect(host.ui.notices).toEqual([
+      '"mute please" isn\'t a key. Write it like alt+m, ctrl+shift+m or f8.',
+    ]);
+    expect(() => readFileSync(host.settingsFile)).toThrow(/ENOENT/);
+  });
+});
+
 describe('/voice settings: voice and model', () => {
   it('saves a voice picked from the list and a model typed under Other', async () => {
     host.ui.answers = ['Voice', 'vesper', 'Model', 'Other', ' gpt-live-2 ', 'Done'];
@@ -75,6 +106,7 @@ describe('/voice settings: voice and model', () => {
       'Microphone: system default',
       'Speakers: system default',
       'Echo cancellation: on',
+      'Mute key: alt+s',
       'OpenAI API key: not set',
       'Done',
     ]);

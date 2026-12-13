@@ -78,13 +78,32 @@ describe('muting the microphone', () => {
     expect(host.voice.mutes).toEqual([true, false]);
   });
 
-  it('switches on each press of either mute key', async () => {
+  it('switches on each press of the mute key', async () => {
     await host.command('on');
-    for (const key of ['alt+s', 'ctrl+]', 'alt+s']) await host.pressKey(key);
+    for (const key of ['alt+s', 'alt+s', 'alt+s']) await host.pressKey(key);
     expect(host.voice.mutes).toEqual([true, false, true]);
     await host.command('unmute');
     await host.pressKey('alt+s');
     expect(host.voice.mutes).toEqual([true, false, true, false, true]);
+  });
+
+  it('uses the key chosen in settings, and names it above the prompt', async () => {
+    await host.close();
+    host = await startFakeHost({ settings: { muteKey: 'f8' } });
+    await host.command('on');
+    expect(host.ui.state).toBe('● listening   f8 mute · /voice off');
+    await host.pressKey('alt+s'); // no longer the key
+    await host.pressKey('f8');
+    expect(host.voice.mutes).toEqual([true]);
+    expect(host.ui.state).toBe('● muted   f8 to talk · /voice off');
+  });
+
+  it('keeps the usual key when the saved one is not a key name', async () => {
+    await host.close();
+    host = await startFakeHost({ settings: { muteKey: 7 } });
+    await host.command('on');
+    await host.pressKey('alt+s');
+    expect(host.voice.mutes).toEqual([true]);
   });
 
   it('starts unmuted each time voice is turned on', async () => {

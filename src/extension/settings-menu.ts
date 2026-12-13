@@ -11,13 +11,17 @@ const LABELS: Record<SettingName, string> = {
   input: 'Microphone',
   output: 'Speakers',
   echoCancellation: 'Echo cancellation',
+  muteKey: 'Mute key',
 };
 const OTHER = 'Other…';
 /** A device setting with no name saved. */
 const SYSTEM_DEFAULT = 'system default';
 
 /** Names the API takes, with what to show next to them. */
-const CHOICES: Record<'voice' | 'model' | 'echoCancellation', [name: string, about: string][]> = {
+const CHOICES: Record<
+  'voice' | 'model' | 'echoCancellation' | 'muteKey',
+  [name: string, about: string][]
+> = {
   // https://developers.openai.com/api/docs/guides/live-conversations.md#voice-options
   // (marin is the API's default; cedar comes from LiveKit's list of GPT-Live voices.)
   voice: [
@@ -60,6 +64,12 @@ const CHOICES: Record<'voice' | 'model' | 'echoCancellation', [name: string, abo
     ['on', 'default'],
     ['off', 'only with headphones: otherwise the voice hears itself'],
   ],
+  muteKey: [
+    ['alt+s', 'default; Option+S on a Mac'],
+    ['alt+m', ''],
+    ['ctrl+]', 'if Option does not act as Alt in your terminal'],
+    ['f8', ''],
+  ],
 };
 
 type UI = ExtensionContext['ui'];
@@ -92,6 +102,8 @@ export async function settingsMenu(ui: UI): Promise<boolean> {
     if (value === undefined || value === setting.value) continue;
     saveSetting(setting.name, value);
     changed = true;
+    if (setting.name === 'muteKey')
+      ui.notify(`${value} mutes and unmutes once you restart Pi or omp.`);
   }
 }
 
@@ -118,9 +130,25 @@ async function choose(ui: UI, name: SettingName, current: string): Promise<strin
   // Voices and models can be newer than this list. Echo cancellation is on or off.
   const other = name === 'echoCancellation' ? [] : [OTHER];
   const picked = await ui.select(LABELS[name], [...rows.map((r) => r.row), ...other]);
+  if (picked === OTHER && name === 'muteKey') return typedKey(ui, current);
   if (picked === OTHER)
     return (await ui.input(`${LABELS[name]} name`, current))?.trim() || undefined;
   return rows.find((r) => r.row === picked)?.value;
+}
+
+/** A key as the host names keys: modifiers joined with +, then one key. */
+const KEY =
+  /^((ctrl|alt|shift)\+)*([a-z0-9]|f\d{1,2}|[[\];',./\\`=-]|space|enter|tab|escape|up|down|left|right)$/;
+
+async function typedKey(ui: UI, current: string): Promise<string | undefined> {
+  const typed = (await ui.input('Mute key, like alt+m, ctrl+shift+m or f8', current))
+    ?.trim()
+    .toLowerCase()
+    .replace(/\s*\+\s*/g, '+');
+  if (!typed) return undefined;
+  if (KEY.test(typed)) return typed;
+  ui.notify(`"${typed}" isn't a key. Write it like alt+m, ctrl+shift+m or f8.`, 'error');
+  return undefined;
 }
 
 /** A device that is connected now, or '' for the system's default. */

@@ -1,4 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { SETTINGS, getSetting } from '../shared/settings.ts';
 import { settingsMenu } from './settings-menu.ts';
 
 // The `/voice` command and the mute key: what the user can type or press.
@@ -13,14 +14,15 @@ const OPTIONS = [
   {
     value: 'settings',
     label: 'settings',
-    description: 'Voice, model, microphone, speakers and OpenAI API key',
+    description: 'Voice, model, audio devices, mute key and OpenAI API key',
   },
 ];
 
-/** Keys that mute and unmute the microphone. Neither Pi nor omp uses them. */
-const MUTE_KEYS = ['alt+s', 'ctrl+]'];
-/** The one named in the status line. */
-export const MUTE_KEY = 'alt+s';
+// The host takes shortcuts when it loads the extension, so a key chosen in
+// `/voice settings` works from the next start of Pi or omp.
+let registered: string = SETTINGS.muteKey.fallback;
+/** The key that mutes and unmutes the microphone in this run of the host. */
+export const muteKey = () => registered;
 
 /** What the command and the key can do. Each takes the context of the call, for its dialogs. */
 export interface VoiceControls {
@@ -32,11 +34,15 @@ export interface VoiceControls {
 }
 
 export function registerVoiceCommand(pi: ExtensionAPI, voice: VoiceControls) {
-  for (const key of MUTE_KEYS)
-    pi.registerShortcut?.(key as never, {
-      description: 'Mute or unmute the voice microphone',
-      handler: (ctx) => voice.setMuted(ctx),
-    });
+  try {
+    registered = getSetting('muteKey').value;
+  } catch {
+    // a broken settings file: /voice says so, and the usual key still works
+  }
+  pi.registerShortcut?.(registered as never, {
+    description: 'Mute or unmute the voice microphone',
+    handler: (ctx) => voice.setMuted(ctx),
+  });
 
   pi.registerCommand('voice', {
     description:

@@ -13,7 +13,7 @@
 // may import a dependency: this code runs inside the host's process, Node for Pi
 // and Bun for omp.
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { MUTE_KEY, registerVoiceCommand } from './extension/command.ts';
+import { muteKey, registerVoiceCommand } from './extension/command.ts';
 import { Conversation, type RunMessage, runOutcome, sessionBrief } from './extension/context.ts';
 import { Requests } from './extension/requests.ts';
 import { registerSpokenRenderer, spoken } from './extension/session-message.ts';
@@ -78,7 +78,7 @@ export default function piEarpiece(pi: ExtensionAPI) {
   };
 
   const start = async (ctx: ExtensionContext) => {
-    const showing = (strip = new VoiceStrip(MUTE_KEY));
+    const showing = (strip = new VoiceStrip(muteKey()));
     const starting = connect(showing);
     show();
     try {
