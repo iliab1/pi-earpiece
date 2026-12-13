@@ -142,8 +142,22 @@ describe('runOutcome: what the voice is told when a run ends', () => {
     expect(
       runOutcome([{ role: 'assistant', content: [{ type: 'text', text: 'All tests pass.' }] }]),
     ).toBe(
-      'In one or two short sentences and in your own words, giving the outcome and leaving out the details the user can read on screen, tell the user what the coding session just reported: All tests pass.',
+      'In one or two short sentences and in your own words, giving the outcome and leaving out the details (they are on the screen, which you need not mention), tell the user what the coding session just reported: All tests pass.',
     );
+  });
+
+  it('passes on everything the session wrote in the run, not only its last remark', () => {
+    const outcome = runOutcome([
+      { role: 'user', content: '🎤 fix both' },
+      { role: 'assistant', content: 'Fixed both issues. Tests now pass.' },
+      { role: 'user', content: '🎤 one two three' },
+      { role: 'assistant', content: 'I am here. No changes made.' },
+    ]);
+    expect(outcome).toMatch(/reported in the messages of this run \(what it did matters more/);
+    expect(outcome).toMatch(
+      /: Fixed both issues\. Tests now pass\.\n\nI am here\. No changes made\.$/,
+    );
+    expect(outcome).not.toMatch(/one two three/);
   });
 
   it('drops a 🎤 the session put on its own message', () => {

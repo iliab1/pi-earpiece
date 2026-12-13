@@ -119,7 +119,7 @@ const SPOKEN_LIMIT = 1000;
 
 /** How long the voice may talk about a run: the user can read the rest on screen. */
 const SHORT =
-  'In one or two short sentences and in your own words, giving the outcome and leaving out the details the user can read on screen';
+  'In one or two short sentences and in your own words, giving the outcome and leaving out the details (they are on the screen, which you need not mention)';
 
 /** The text of a session message, without tool calls and images. */
 export function messageText(m: RunMessage): string {
@@ -166,13 +166,25 @@ export function runOutcome(messages: RunMessage[] = []): string {
   if (last?.stopReason === 'error') {
     return `${SHORT}, tell the user the coding session hit an error and stopped, and what the error was: ${(last.errorMessage ?? 'unknown error').slice(0, 300)}`;
   }
-  // 🎤 marks what the user said; the session sometimes copies it onto its own messages.
-  const said = lastAssistantText(messages)
-    .replace(/^(🎤\s*)+/u, '')
-    .trim();
-  if (!said) return '';
+  // Everything it wrote in the run, not only its last words: more speech can reach a
+  // run after the work is done, and its answer to that would hide what the work was.
+  const texts = messages
+    .filter((m) => m.role === 'assistant')
+    // 🎤 marks what the user said; the session sometimes copies it onto its own messages.
+    .map((m) =>
+      messageText(m)
+        .replace(/^(🎤\s*)+/u, '')
+        .trim(),
+    )
+    .filter(Boolean);
+  if (!texts.length) return '';
+  const said = texts.join('\n\n');
   const end = ending(said, SPOKEN_LIMIT);
-  return `${SHORT}, tell the user what the coding session just reported${
+  const reported =
+    texts.length > 1
+      ? 'reported in the messages of this run (what it did matters more than its last remark)'
+      : 'just reported';
+  return `${SHORT}, tell the user what the coding session ${reported}${
     end === said
       ? ''
       : ' (this is the end of a longer message; say nothing about the part you were not given)'

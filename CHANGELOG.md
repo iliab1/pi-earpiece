@@ -10,7 +10,7 @@
 - Sounds the transcript marks, like "[cry]" or "[laughs]", are left out of what is shown and of what the session gets.
 - The session gets the spoken conversation, both sides, with your next request or typed message, so it can follow "yeah, do that".
 - The voice knows what the session was doing when you turn it on, and what you type while it is on.
-- The voice tells you what a run reported, or that it failed. Of a long report it is given the end, where the conclusion is, and it keeps to a sentence or two.
+- The voice tells you what a run reported, or that it failed. Of a long report it is given the end, where the conclusion is, and it keeps to a sentence or two. It is told everything the session wrote in the run, so a late remark doesn't hide what was done.
 - If OpenAI refuses the voice session (no credit, a bad key), you see why and voice turns off.
 - The first `/voice` downloads LiveKit's `lk` if it isn't installed, so there is nothing to set up by hand. A bar above the prompt shows how far the download is.
 - `/voice settings` chooses the voice and the model, and saves your OpenAI API key.
