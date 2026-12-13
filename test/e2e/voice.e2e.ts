@@ -82,6 +82,18 @@ describe.each(HOSTS)('a voice conversation in $name', ({ name, there }) => {
     await world.sees(LISTENING, 30_000);
   });
 
+  test('speech that is not a request stays out of a session that is not working', async () => {
+    // more than the few seconds in which speech still counts as the end of a request
+    await new Promise((r) => setTimeout(r, 5500));
+    world.says('user', ' One, two, three, four');
+    expect(await world.asks('One, two, three, four', 'continued', ['One, two, three, four'])).toBe(
+      '',
+    );
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(world.prompts.join('\n')).not.toContain('One, two, three');
+    expect(world.screen()).not.toContain('🎤 One, two, three, four');
+  });
+
   test('a run that fails is said to have failed', async () => {
     const before = world.voice.announced.length;
     world.setModel('error');

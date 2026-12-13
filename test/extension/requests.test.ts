@@ -34,6 +34,25 @@ describe('a spoken request', () => {
     });
   });
 
+  it('keeps speech that was not a request away from a session that is not working', async () => {
+    host.say('user', 'One, two, three, four');
+    expect(
+      await host.request('One, two, three, four', 'continued', ['One, two, three, four']),
+    ).toBe('');
+    expect(host.sendUserMessage).not.toHaveBeenCalled();
+    // it is still part of the conversation the session gets with the next request
+    await vi.waitFor(() => expect(host.ui.said).toHaveLength(1));
+    expect(await host.emit('before_agent_start', { prompt: '🎤 fix it' })).toMatchObject({
+      message: { content: expect.stringMatching(/User: One, two, three, four$/) as unknown },
+    });
+  });
+
+  it('passes on the rest of a sentence said just after a request, before the run has started', async () => {
+    await host.request('fix the tags');
+    await host.request('but keep the API', 'continued');
+    expect(host.sendUserMessage).toHaveBeenLastCalledWith('🎤 but keep the API', undefined);
+  });
+
   it('starts a new run once the last one has ended', async () => {
     await host.emit('agent_start');
     await host.emit('agent_end', { messages: [] });

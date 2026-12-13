@@ -94,8 +94,8 @@ Environment variables win over it, including ones in `~/.pi-earpiece/.env` (the 
 ## Not done yet
 
 - Permission prompts from the session are not spoken.
-- Everything you say within a minute of a request is passed to the session as a request, small talk included.
-- Installing with `omp plugin install` or `pi install` is untested.
+- While the session is working, everything you say is passed to it, a cough or an aside included: the voice can't yet tell an aside from "and don't commit".
+- Installing with `omp plugin install` is untested.
 - macOS only.
 
 ## Development

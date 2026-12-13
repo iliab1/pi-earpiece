@@ -5,7 +5,7 @@ import { getSetting } from '../shared/settings.ts';
 import { Announcer } from './announcer.ts';
 import type { EventLog } from './event-log.ts';
 import type { HostBridge } from './host-bridge.ts';
-import { LeftoverSpeech, aroundCodingWork } from './leftover-speech.ts';
+import { LeftoverSpeech } from './leftover-speech.ts';
 import { withoutNoise } from './spoken-words.ts';
 
 // GPT-Live in client delegation mode. The voice model handles the conversation;
@@ -35,9 +35,8 @@ export class VoiceAgent extends voice.Agent {
   // Bumped each time GPT-Live reconnects. A delegation from before a reconnect can
   // no longer be answered by id (the plugin drops it), so its reply goes out as news.
   private generation = 0;
-  // Words GPT-Live heard but didn't delegate. Passed on only just after a request,
-  // so small talk stays with the voice.
-  private lastDelegation = 0;
+  // Words GPT-Live heard but didn't delegate. The extension passes them on only
+  // while the session is working, so small talk stays with the voice.
   private leftover = new LeftoverSpeech((parts) => void this.forwardLeftover(parts));
   private announcer = new Announcer(
     (text) => {
@@ -181,9 +180,8 @@ export class VoiceAgent extends voice.Agent {
     this.leftover.dispose();
   }
 
-  /** Pass on what the user said but GPT-Live never delegated, without saying anything. */
+  /** Offer the extension what the user said but GPT-Live never delegated, without saying anything. */
   private async forwardLeftover(parts: string[]) {
-    if (!aroundCodingWork(Date.now() - this.lastDelegation)) return;
     const text = parts.join(' ');
     console.log(`[leftover] "${text}"`);
     this.log.log('delegation.leftover', { text });
@@ -213,7 +211,6 @@ export class VoiceAgent extends voice.Agent {
     this.log.log('delegation.start', { id: d.id, pendingTranscript: d.pendingTranscript });
     // Handed over a sound and no words: there is nothing to ask the session.
     if (!said) return answer("That wasn't a request: nothing was passed to the session.");
-    this.lastDelegation = Date.now();
     // News still waiting to be said is now older than what the user just asked.
     this.announcer.overtaken();
     console.log(`[delegation] ${d.id}: "${said}"`);

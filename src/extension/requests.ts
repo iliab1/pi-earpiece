@@ -9,6 +9,9 @@ import { spoken } from './session-message.ts';
 /** How long to wait for the session to take a message. Less than the voice process waits for our reply (4 s). */
 const ACCEPT_MS = 2000;
 
+/** A request sent this recently counts as a run about to start. */
+const JUST_SENT_MS = 5000;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const refused = (err: unknown) =>
@@ -28,6 +31,7 @@ type Outcome =
 
 export class Requests {
   private busy = false;
+  private lastSent = 0;
   private onRunStart: (() => void) | undefined;
   private pi: ExtensionAPI;
   private conversation: Conversation;
@@ -53,6 +57,14 @@ export class Requests {
     const { pi } = this;
     const wasBusy = this.busy;
     const reply = (text: string) => void post('/host/reply', { id: request.id, reply: text });
+
+    // `continued` is speech the voice did not hand over as a request. While the session
+    // is working it may be about that work ("and don't commit"), so it steers the run.
+    // Otherwise it is talk, a cough or a microphone test: it stays in the conversation,
+    // which the session gets with the next request, and starts nothing.
+    if (request.kind === 'continued' && !wasBusy && Date.now() - this.lastSent > JUST_SENT_MS)
+      return reply('');
+    this.lastSent = Date.now();
 
     let started = false;
     // Promise.withResolvers needs a newer lib than this code is compiled against.

@@ -6,6 +6,9 @@
 // user's turns since the last delegation and, once the user has been quiet for a
 // moment, hands over whatever no delegation covered.
 //
+// Whether those words go to the session is the extension's call (extension/requests.ts):
+// it knows if the session is working, which is when they are likely about the work.
+//
 // It is also the one place that knows which spoken words have already reached the
 // session: `userTurn` reports the part of a turn a delegation carried, and
 // `delegated` names the turns a hand-over takes with it. Both travel to the
@@ -21,11 +24,6 @@ const realTimers: Timers = {
   set: (fn, ms) => setTimeout(fn, ms),
   clear: (h) => clearTimeout(h as NodeJS.Timeout),
 };
-
-/** Leftover speech is only worth passing on just after a request; small talk stays with the voice. */
-export function aroundCodingWork(msSinceDelegation: number): boolean {
-  return msSinceDelegation < 60_000;
-}
 
 const norm = (s: string) =>
   s
