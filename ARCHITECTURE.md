@@ -87,6 +87,8 @@ test/                   vitest; laid out like src/, one file per module
     permissions.e2e.ts  permission questions answered aloud and on screen, with the real permission extension (Pi)
     start.e2e.ts        the extension starting and stopping the voice process through a stand-in `lk`
     standin-voice.ts    the voice process that stand-in `lk` runs
+  live/                 `pnpm test:live`: the real voice and OpenAI, spoken to through a virtual microphone; costs money
+    permissions.live.ts a spoken request, the permission question aloud, and a spoken yes and no
 ```
 
 ## Words used here

@@ -28,7 +28,12 @@ export default defineConfig([
       globals: globals.node,
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['*.mjs', 'eslint.config.ts', 'vitest.e2e.config.ts'],
+          allowDefaultProject: [
+            '*.mjs',
+            'eslint.config.ts',
+            'vitest.e2e.config.ts',
+            'vitest.live.config.ts',
+          ],
         },
       },
     },

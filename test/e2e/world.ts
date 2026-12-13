@@ -1,10 +1,12 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
 } from 'node:fs';
 import { type Server, createServer } from 'node:http';
@@ -22,7 +24,9 @@ import { DEVICE_TABLE } from '../helpers/fake-lk.ts';
 // process, and a voice that is either a stand-in in this process (`voice`) or a
 // process the extension starts itself through a stand-in `lk`.
 //
-// Nothing here talks to OpenAI or opens the microphone.
+// Nothing here talks to OpenAI or opens the microphone, except with the `live`
+// option, which test/live/ uses: then the voice is the real one, and it hears what
+// `speak` says into a virtual microphone.
 
 export const REPO = resolve(import.meta.dirname, '../..');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -46,6 +50,14 @@ export interface WorldOptions {
   /** Other extensions to load, by path, and files to put in the home folder before the host starts. */
   extensions?: string[];
   files?: Record<string, string>;
+  /** The bash command the model runs for a spoken request (one with 🎤), instead of answering it. */
+  spokenCommand?: string;
+  /**
+   * The real voice, on the real `lk` and OpenAI. This costs money. `input` is a
+   * virtual microphone that `speak` talks into (BlackHole), `keyFile` an .env file
+   * with the OpenAI key, which is copied and never read here.
+   */
+  live?: { input: string; keyFile: string };
 }
 
 export async function startWorld(host: HostName, options: WorldOptions = {}) {
@@ -58,12 +70,21 @@ export async function startWorld(host: HostName, options: WorldOptions = {}) {
     mkdirSync(dir, { recursive: true });
   if (options.settings)
     writeFileSync(join(state, 'settings.json'), JSON.stringify(options.settings));
+  const live = options.live;
+  if (live)
+    writeFileSync(
+      join(state, 'settings.json'),
+      JSON.stringify({ ...options.settings, input: live.input }),
+    );
   for (const [file, content] of Object.entries(options.files ?? {})) {
     mkdirSync(dirname(join(home, file)), { recursive: true });
     writeFileSync(join(home, file), content);
   }
   // Not a real key: the stand-in voice never calls OpenAI.
-  writeFileSync(join(state, '.env'), 'OPENAI_API_KEY=sk-e2e-not-a-real-key\n');
+  if (live) {
+    copyFileSync(live.keyFile, join(state, '.env'));
+    chmodSync(join(state, '.env'), 0o600);
+  } else writeFileSync(join(state, '.env'), 'OPENAI_API_KEY=sk-e2e-not-a-real-key\n');
 
   // ---- The model: answers every request with a line that names its number ----
   const prompts: string[] = [];
@@ -97,7 +118,16 @@ export async function startWorld(host: HostName, options: WorldOptions = {}) {
         );
       // Asked to "run `a command`", the model calls bash with it, then says how that went.
       const last = messages.at(-1)!;
-      const command = last.role === 'user' && /run `([^`]+)`/.exec(said(last))?.[1];
+      // What the user sent since the model last spoke: a request can be several messages.
+      const turn: string[] = [];
+      for (const m of [...messages].reverse()) {
+        if (m.role !== 'user') break;
+        turn.push(said(m));
+      }
+      const asked = turn.join('\n');
+      const command =
+        /run `([^`]+)`/.exec(asked)?.[1] ??
+        (asked.includes('🎤') ? options.spokenCommand : undefined);
       if (command) {
         chunk({
           role: 'assistant',
@@ -150,9 +180,11 @@ export async function startWorld(host: HostName, options: WorldOptions = {}) {
   // A stand-in `lk`: lists devices, and "runs the agent" by starting a stand-in
   // voice process, after noting what it was started with.
   const lkArgs = join(home, 'lk-args.txt');
-  writeFileSync(
-    join(bin, 'lk'),
-    `#!/bin/sh
+  // Live, the real `lk` on the PATH runs the real voice process.
+  if (!live)
+    writeFileSync(
+      join(bin, 'lk'),
+      `#!/bin/sh
 case "$*" in *--list-devices*) cat <<'TABLE'
 ${DEVICE_TABLE}
 TABLE
@@ -160,14 +192,14 @@ exit 0;; esac
 echo "$*" > '${lkArgs}'
 exec '${process.execPath}' '${join(REPO, 'test/e2e/standin-voice.ts')}'
 `,
-  );
-  chmodSync(join(bin, 'lk'), 0o755);
+    );
+  if (!live) chmodSync(join(bin, 'lk'), 0o755);
 
   const log = new EventLog({ write: false });
   const bridge = new HostBridge(log);
   const voice = new FakeVoice();
   let api: ApiServer | undefined;
-  if (options.voiceRunning ?? true)
+  if (options.voiceRunning ?? !live)
     api = await startApiServer({ voice, host: bridge, log, infoPath: join(state, 'voice.json') });
 
   // ---- The host, in a terminal ----
@@ -274,6 +306,21 @@ exec '${process.execPath}' '${join(REPO, 'test/e2e/standin-voice.ts')}'
       JSON.parse(readFileSync(join(state, 'settings.json'), 'utf8')) as Record<string, string>,
     /** What the stand-in `lk` was started with to run the voice process, if it was. */
     lkStartedWith: () => (existsSync(lkArgs) ? readFileSync(lkArgs, 'utf8').trim() : undefined),
+    /** Live: say something into the virtual microphone, in a macOS voice. Resolves when it is said. */
+    speak: (text: string) => {
+      if (!live) throw new Error('speak needs the live option');
+      execFileSync('say', ['-a', live.input, text]);
+    },
+    /** Live: what the real voice process has logged so far (state/sessions/*.jsonl). */
+    events: () => {
+      const dir = join(state, 'sessions');
+      const file = existsSync(dir) ? readdirSync(dir).sort().at(-1) : undefined;
+      if (!file) return [];
+      return readFileSync(join(dir, file), 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as { type: string; [field: string]: unknown });
+    },
     /** The voice process the extension started, if it is running. */
     voiceProcessRunning: () => {
       try {
