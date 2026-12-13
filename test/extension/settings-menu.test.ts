@@ -198,6 +198,13 @@ describe('/voice settings: voice and model', () => {
     expect(host.ui.notices.at(-1)).toBe('Saved. Turn voice off and on with /voice to use it.');
   });
 
+  it('does not say so for a setting that applies at once', async () => {
+    await host.command('on');
+    host.ui.answers = ['Permission questions', 'off', 'Done'];
+    await host.command('settings');
+    expect(host.ui.notices.at(-1)).toBe('Saved.');
+  });
+
   it('saves nothing and says nothing when every menu is dismissed', async () => {
     await host.command('settings');
     host.ui.answers = ['Voice']; // then dismiss the list, then the menu

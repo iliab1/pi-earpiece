@@ -56,13 +56,17 @@ export function registerVoiceCommand(pi: ExtensionAPI, voice: VoiceControls) {
       if (arg === 'mute' || arg === 'unmute')
         return void (await voice.setMuted(ctx, arg === 'mute'));
       if (arg === 'settings') {
+        let changed: Awaited<ReturnType<typeof settingsMenu>>;
         try {
-          if (!(await settingsMenu(ctx.ui))) return;
+          changed = await settingsMenu(ctx.ui);
         } catch (err) {
           return ctx.ui.notify((err as Error).message, 'error');
         }
+        if (!changed) return;
         return ctx.ui.notify(
-          voice.isOn() ? 'Saved. Turn voice off and on with /voice to use it.' : 'Saved.',
+          voice.isOn() && changed === 'restart'
+            ? 'Saved. Turn voice off and on with /voice to use it.'
+            : 'Saved.',
           'info',
         );
       }

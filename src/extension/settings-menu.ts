@@ -82,9 +82,16 @@ const CHOICES: Record<
 
 type UI = ExtensionContext['ui'];
 
-/** Show the menu until the user leaves it. Resolves with true if anything changed. */
-export async function settingsMenu(ui: UI): Promise<boolean> {
-  let changed = false;
+/** These apply as soon as they are saved; the others when the voice process next starts. */
+const AT_ONCE: readonly SettingName[] = ['permissions', 'muteKey'];
+
+/**
+ * Show the menu until the user leaves it. Resolves with what changed: nothing,
+ * something that applies by itself (`saved`), or something the voice process only
+ * reads when it starts (`restart`).
+ */
+export async function settingsMenu(ui: UI): Promise<false | 'saved' | 'restart'> {
+  let changed: false | 'saved' | 'restart' = false;
   for (;;) {
     const rows = (Object.keys(LABELS) as SettingName[]).map((name) => {
       const { value, env } = getSetting(name);
@@ -97,7 +104,7 @@ export async function settingsMenu(ui: UI): Promise<boolean> {
     if (picked === keyRow) {
       if (source === 'env')
         ui.notify(`The key is set by ${API_KEY_ENV}. Unset it to add one here.`);
-      else if (await enterKey(ui)) changed = true;
+      else if (await enterKey(ui)) changed = 'restart';
       continue;
     }
     const setting = rows.find((r) => r.row === picked);
@@ -109,7 +116,8 @@ export async function settingsMenu(ui: UI): Promise<boolean> {
     const value = await choose(ui, setting.name, setting.value);
     if (value === undefined || value === setting.value) continue;
     saveSetting(setting.name, value);
-    changed = true;
+    if (!AT_ONCE.includes(setting.name)) changed = 'restart';
+    else changed ||= 'saved';
     if (setting.name === 'muteKey')
       ui.notify(`${value} mutes and unmutes once you restart Pi or omp.`);
     if (setting.name === 'permissions' && value === 'answer') await letAnswersIn(ui);
