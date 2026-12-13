@@ -12,6 +12,7 @@
 - The voice knows what the session was doing when you turn it on, and what you type while it is on.
 - The voice tells you what a run reported, or that it failed. Of a long report it is given the end, where the conclusion is, and it keeps to a sentence or two.
 - If OpenAI refuses the voice session (no credit, a bad key), you see why and voice turns off.
+- The first `/voice` downloads LiveKit's `lk` if it isn't installed, so there is nothing to set up by hand.
 - `/voice settings` chooses the voice and the model, and saves your OpenAI API key.
 - `/voice settings` also chooses the microphone and the speakers from the devices that are connected, and can turn echo cancellation off for headphones.
 - Voice shuts down if Pi or omp crashes, instead of leaving the microphone on.

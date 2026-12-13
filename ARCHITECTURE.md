@@ -47,6 +47,7 @@ src/
     command.ts          /voice, its options and the mute key: what the user can type or press
     settings-menu.ts    /voice settings: voice, model, microphone, speakers, OpenAI key
     audio-devices.ts    which microphones and speakers are connected, and which are chosen
+    lk.ts               finds LiveKit's `lk`, and downloads it on the first /voice if there is none
     voice-process.ts    starts and stops the voice process, follows its events, calls its API
     requests.ts         a spoken request -> a message to the session, and the answer back
     context.ts          what each side is told about the other
@@ -96,6 +97,7 @@ Everything is in `~/.pi-earpiece/` (or `PI_EARPIECE_HOME`):
 | `.env`          | Your OpenAI key, readable only by you                                       |
 | `settings.json` | The voice, model, microphone and speakers you chose                         |
 | `voice.json`    | The running voice process's port and token; removed when voice turns off    |
+| `bin/lk`        | LiveKit's `lk`, if it had to be downloaded                                  |
 | `voice.log`     | Everything the voice process and `lk` print; look here if voice won't start |
 | `sessions/`     | One event log per voice conversation, both sides, as plain text             |
 

@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { getSetting } from '../shared/settings.ts';
+import { findLk } from './lk.ts';
 
 // The microphone and speakers the voice process uses. `lk agent console` owns the
 // audio, so it is asked which devices there are, and told which to use when it starts.
@@ -33,8 +34,11 @@ export function parseDevices(table: string): AudioDevices {
 /** The microphones and speakers connected now. Rejects if `lk` can't be run. */
 export function listDevices(): Promise<AudioDevices> {
   return new Promise((resolve, reject) => {
+    const lk = findLk();
+    // The first /voice installs it.
+    if (!lk) return reject(new Error('Turn voice on once with /voice to list the audio devices.'));
     execFile(
-      'lk',
+      lk,
       ['agent', 'console', '--list-devices'],
       { env: { ...process.env, LK_NO_SKILLS_PROMPT: '1' }, timeout: 5000 },
       (err, stdout) => {

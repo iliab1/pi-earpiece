@@ -15,6 +15,7 @@ import {
 } from '../shared/protocol.ts';
 import { apiKeySource } from '../shared/settings.ts';
 import { type AudioChoice, chosenAudio } from './audio-devices.ts';
+import { ensureLk } from './lk.ts';
 
 // The voice process as seen from the extension: start it, stop it, follow its event
 // stream and call its local API (../shared/api.ts).
@@ -37,14 +38,14 @@ const quoted = (s: string) => `'${s.replaceAll("'", "'\\''")}'`;
  * microphone, the speakers and echo cancellation. `script` gives it the terminal it
  * expects; `cat` keeps its stdin open so `q` can stop it.
  */
-export function consoleCommand(audio: AudioChoice, entry = VOICE_ENTRY): string {
+export function consoleCommand(audio: AudioChoice, entry = VOICE_ENTRY, lk = 'lk'): string {
   const options = [
     audio.input && `--input-device ${quoted(audio.input)}`,
     audio.output && `--output-device ${quoted(audio.output)}`,
     !audio.echoCancellation && '--no-aec',
   ].filter(Boolean);
   return [
-    'cat | script -q /dev/null lk --legacy-auth agent console',
+    `cat | script -q /dev/null ${lk === 'lk' ? lk : quoted(lk)} --legacy-auth agent console`,
     ...options,
     quoted(entry),
   ].join(' ');
@@ -66,8 +67,12 @@ export class VoiceProcess {
   private info: VoiceInfo | undefined;
   private onEvent: (entry: StreamEntry) => unknown;
 
-  constructor(onEvent: (entry: StreamEntry) => unknown) {
+  private notify: (text: string) => void;
+
+  /** `notify` is told about something slow that happens while starting. */
+  constructor(onEvent: (entry: StreamEntry) => unknown, notify: (text: string) => void = () => {}) {
     this.onEvent = onEvent;
+    this.notify = notify;
   }
 
   /** Start the voice process (or join one that is already running) and follow its events. */
@@ -76,11 +81,12 @@ export class VoiceProcess {
     if (!this.info) {
       if (process.platform !== 'darwin') throw new Error('pi-earpiece only runs on macOS for now.');
       if (!apiKeySource()) throw new Error('Add your OpenAI API key in /voice settings first.');
+      const lk = await ensureLk(this.notify);
       const audio = await chosenAudio();
       mkdirSync(STATE_DIR, { recursive: true });
       rmSync(VOICE_INFO_PATH, { force: true });
       const log = openSync(VOICE_LOG_PATH, 'w');
-      this.child = spawn('sh', ['-c', consoleCommand(audio)], {
+      this.child = spawn('sh', ['-c', consoleCommand(audio, VOICE_ENTRY, lk)], {
         cwd: PACKAGE_ROOT,
         env: {
           ...process.env,

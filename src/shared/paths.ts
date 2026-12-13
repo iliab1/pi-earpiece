@@ -14,6 +14,9 @@ export const VOICE_ENTRY = 'src/voice/main.ts';
 /** Runtime state: the voice process's port and token, its log, event logs, settings, and an optional .env. */
 export const STATE_DIR = process.env.PI_EARPIECE_HOME ?? join(homedir(), '.pi-earpiece');
 
+/** `lk`, if this extension installed it (extension/lk.ts). */
+export const LK_PATH = join(STATE_DIR, 'bin', 'lk');
+
 /** Port, token and pid of the running voice process. */
 export const VOICE_INFO_PATH = join(STATE_DIR, 'voice.json');
 

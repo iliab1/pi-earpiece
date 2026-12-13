@@ -57,6 +57,8 @@ export default function piEarpiece(pi: ExtensionAPI) {
     await running?.stop();
   };
 
+  const notice = (text: string) => ui?.notify?.(text, 'info');
+
   /** A voice process whose events go to the right piece. */
   const connect = (showing: VoiceStrip) => {
     const reported = new Set<string>(); // it retries, and fails the same way each time
@@ -73,7 +75,7 @@ export default function piEarpiece(pi: ExtensionAPI) {
         ui?.notify?.(`${hopeless ? 'Voice stopped' : 'Voice problem'}: ${entry.message}`, 'error');
         if (hopeless) void stop();
       }
-    });
+    }, notice);
     return connected;
   };
 

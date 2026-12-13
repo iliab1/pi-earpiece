@@ -37,6 +37,17 @@ describe('consoleCommand: how the voice process is started', () => {
     );
   });
 
+  it('runs the lk this extension installed, wherever that is', async () => {
+    const { consoleCommand } = await import('../../src/extension/voice-process.ts');
+    expect(
+      consoleCommand(
+        { input: '', output: '', echoCancellation: true },
+        'main.ts',
+        '/my home/bin/lk',
+      ),
+    ).toBe("cat | script -q /dev/null '/my home/bin/lk' --legacy-auth agent console 'main.ts'");
+  });
+
   it('names the chosen microphone and speakers, and turns echo cancellation off', async () => {
     const { consoleCommand } = await import('../../src/extension/voice-process.ts');
     expect(
