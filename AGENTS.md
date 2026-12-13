@@ -9,4 +9,5 @@
   - `test/`: vitest.
 - User-visible changes get a line in `CHANGELOG.md` under the version in `package.json`; Pi shows it after an update.
 - Voice runs use the OpenAI realtime API and cost money: ask before starting one. Test the extension against a stand-in voice process instead.
+- `pnpm test:e2e` drives the real Pi (and omp, if installed) in tmux with a stand-in model and voice; it costs nothing. Run it after a change to what the user sees or to how voice starts, and add a scenario for a new feature. It takes over a minute, so it is not part of `pnpm check`.
 - Never print or commit the OpenAI key.

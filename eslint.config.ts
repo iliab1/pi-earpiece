@@ -26,7 +26,11 @@ export default defineConfig([
     extends: [js.configs.recommended, tseslint.configs.recommendedTypeChecked],
     languageOptions: {
       globals: globals.node,
-      parserOptions: { projectService: { allowDefaultProject: ['*.mjs', 'eslint.config.ts'] } },
+      parserOptions: {
+        projectService: {
+          allowDefaultProject: ['*.mjs', 'eslint.config.ts', 'vitest.e2e.config.ts'],
+        },
+      },
     },
     rules: {
       eqeqeq: 'error',

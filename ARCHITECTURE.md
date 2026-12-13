@@ -77,6 +77,11 @@ test/                   vitest; laid out like src/, one file per module
                         and a voice that only records what it is asked to do
   helpers/home.ts       an empty ~/.pi-earpiece for a test
   helpers/fake-lk.ts    a stand-in `lk` that lists audio devices
+  e2e/                  `pnpm test:e2e`: the real Pi and omp in a terminal (tmux), not part of `pnpm test`
+    world.ts            the setup: the host with the extension, a model and a voice that are stand-ins
+    voice.e2e.ts        one voice conversation, as seen on screen, by the voice and by the model
+    start.e2e.ts        the extension starting and stopping the voice process through a stand-in `lk`
+    standin-voice.ts    the voice process that stand-in `lk` runs
 ```
 
 ## Words used here
