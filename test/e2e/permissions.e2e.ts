@@ -16,9 +16,6 @@ describe.skipIf(!pi.there)('permission questions by voice, in pi', () => {
   beforeAll(async () => {
     world = await startWorld('pi', {
       extensions: [`${REPO}/node_modules/@gotgenes/pi-permission-system/src/index.ts`],
-      files: {
-        [CONFIG]: JSON.stringify({ permission: { '*': 'ask' } }),
-      },
     });
     await world.type('/voice');
     await world.sees('● listening');
@@ -55,7 +52,6 @@ describe.skipIf(!pi.there)('permission questions by voice, in pi', () => {
     await world.sees('Permission questions: answer');
     await world.press('Escape');
     expect(JSON.parse(readFileSync(join(world.home, CONFIG), 'utf8'))).toEqual({
-      permission: { '*': 'ask' },
       authorizerChain: ['earpiece'],
     });
   });

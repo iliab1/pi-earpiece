@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { HOSTS, REPO, type World, startWorld } from '../e2e/world.ts';
@@ -19,6 +19,7 @@ const MICROPHONE = 'BlackHole 2ch';
 const KEY_FILE = join(homedir(), '.pi-earpiece', '.env');
 const CONFIG = '.pi/agent/extensions/pi-permission-system/config.json';
 const COMMAND = 'echo ran-the-tests';
+const LAST_RUN = join(tmpdir(), 'pi-earpiece-live-last-run.jsonl');
 
 const pi = HOSTS.find((h) => h.name === 'pi')!;
 const virtualMicrophone = () => {
@@ -49,6 +50,8 @@ describe.skipIf(missing)('a real voice answers permission questions, in pi', () 
     });
     await world.type('/voice');
     await world.sees('● listening', 90_000);
+    // The voice says hello to the first sound it hears: give it a moment to settle.
+    await new Promise((r) => setTimeout(r, 3000));
   });
   afterAll(async () => {
     if (!world) return;
@@ -59,6 +62,15 @@ describe.skipIf(missing)('a real voice answers permission questions, in pi', () 
         .map((e) => `${e.type}: ${JSON.stringify(e.text ?? e.answer ?? e.id ?? '')}`)
         .join('\n'),
     );
+    // Everything the voice logged, kept for a look after a failure.
+    writeFileSync(
+      LAST_RUN,
+      world
+        .events()
+        .map((e) => JSON.stringify(e))
+        .join('\n'),
+    );
+    console.log(`The voice's events of this run: ${LAST_RUN}`);
     await world.type('/voice off');
     await world.seesNo('● listening', 20_000).catch(() => {});
     await world.close();
@@ -93,12 +105,16 @@ describe.skipIf(missing)('a real voice answers permission questions, in pi', () 
       world
         .events()
         .slice(asked)
-        .some((e) => e.type === 'turn' && e.role === 'assistant'),
+        .some(
+          (e) =>
+            (e.type === 'turn' && e.role === 'assistant') ||
+            (e.type === 'agent.state' && e.from === 'speaking'),
+        ),
     );
   }
 
   it('hears a request, asks for permission aloud, and runs the command on a spoken yes', async () => {
-    await askedAloud('Hey. Please ask the coding session to run the tests.');
+    await askedAloud('Please ask the coding session to run the tests.');
     world.speak('Yes, go ahead.');
     await world.sees('The command said: ran-the-tests', 30_000);
     expect(lastAnswer()).toMatchObject({
@@ -115,6 +131,17 @@ describe.skipIf(missing)('a real voice answers permission questions, in pi', () 
       answer: 'no',
     });
     expect(world.screen().match(/The command said: ran-the-tests/g)).toHaveLength(1);
+  });
+
+  it('asked to approve after the refusal, has the session try again and asks once more', async () => {
+    await world.sees('● listening', 60_000);
+    await askedAloud('Actually, I do approve it. Have it run them after all.');
+    world.speak('Yes.');
+    await world.until(
+      'the command to run a second time',
+      () => world.screen().match(/The command said: ran-the-tests/g)?.length === 2,
+      30_000,
+    );
   });
 });
 
