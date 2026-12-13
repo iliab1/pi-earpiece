@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Paint, VoiceStrip } from '../../src/extension/voice-strip.ts';
+import { type Paint, VoiceStrip, progressBar } from '../../src/extension/voice-strip.ts';
 import { type FakeHost, startFakeHost } from '../helpers/fake-host.ts';
 
 describe('VoiceStrip: the lines above the prompt', () => {
@@ -13,6 +13,14 @@ describe('VoiceStrip: the lines above the prompt', () => {
 
   it('says voice is starting until the voice process is up', () => {
     expect(new VoiceStrip().render()).toEqual(['○ voice starting…   ']);
+  });
+
+  it('shows what is taking time before voice can start, then goes back to starting', () => {
+    const starting = new VoiceStrip();
+    starting.settingUp('downloading lk  50%');
+    expect(starting.render()).toEqual(['○ downloading lk  50%   ']);
+    starting.settingUp(undefined);
+    expect(starting.render()).toEqual(['○ voice starting…   ']);
   });
 
   it('says it is listening, and how to mute and stop', () => {
@@ -76,6 +84,18 @@ describe('VoiceStrip: the lines above the prompt', () => {
       '<accent>you  </>  <dim>Hi</>',
       '<muted>voice</>  Hello.',
     ]);
+  });
+});
+
+describe('progressBar', () => {
+  it('fills with the download, and says how much of how much', () => {
+    expect(progressBar(0, 38_000_000, 10)).toBe('░░░░░░░░░░  0%  0 of 38 MB');
+    expect(progressBar(19_000_000, 38_000_000, 10)).toBe('█████░░░░░  50%  19 of 38 MB');
+    expect(progressBar(38_000_000, 38_000_000, 10)).toBe('██████████  100%  38 of 38 MB');
+  });
+
+  it('shows only the amount when the total is not known', () => {
+    expect(progressBar(12_400_000, 0)).toBe('12 MB');
   });
 });
 

@@ -15,10 +15,11 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { muteKey, registerVoiceCommand } from './extension/command.ts';
 import { Conversation, type RunMessage, runOutcome, sessionBrief } from './extension/context.ts';
+import type { LkProgress } from './extension/lk.ts';
 import { Requests } from './extension/requests.ts';
 import { registerSpokenRenderer, spoken } from './extension/session-message.ts';
 import { VoiceProcess } from './extension/voice-process.ts';
-import { type Paint, VoiceStrip } from './extension/voice-strip.ts';
+import { type Paint, VoiceStrip, progressBar } from './extension/voice-strip.ts';
 import { type StreamEntry, isEvent } from './shared/protocol.ts';
 import { getSetting } from './shared/settings.ts';
 
@@ -57,7 +58,23 @@ export default function piEarpiece(pi: ExtensionAPI) {
     await running?.stop();
   };
 
-  const notice = (text: string) => ui?.notify?.(text, 'info');
+  /** The first /voice on a machine downloads `lk`: show how far it is, in the strip. */
+  const lkProgress = (showing: VoiceStrip): LkProgress => {
+    let shown = '';
+    return {
+      downloading: (done, total) => {
+        const bar = `downloading LiveKit's lk (once)  ${progressBar(done, total)}`;
+        if (bar === shown) return; // a piece too small to move it
+        showing.settingUp((shown = bar));
+        if (strip === showing) show();
+      },
+      downloaded: () => {
+        showing.settingUp(undefined);
+        if (strip === showing) show();
+        ui?.notify?.("Downloaded LiveKit's lk, which runs the microphone and speakers.", 'info');
+      },
+    };
+  };
 
   /** A voice process whose events go to the right piece. */
   const connect = (showing: VoiceStrip) => {
@@ -75,7 +92,7 @@ export default function piEarpiece(pi: ExtensionAPI) {
         ui?.notify?.(`${hopeless ? 'Voice stopped' : 'Voice problem'}: ${entry.message}`, 'error');
         if (hopeless) void stop();
       }
-    }, notice);
+    }, lkProgress(showing));
     return connected;
   };
 

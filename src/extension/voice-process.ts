@@ -15,7 +15,7 @@ import {
 } from '../shared/protocol.ts';
 import { apiKeySource } from '../shared/settings.ts';
 import { type AudioChoice, chosenAudio } from './audio-devices.ts';
-import { ensureLk } from './lk.ts';
+import { type LkProgress, ensureLk } from './lk.ts';
 
 // The voice process as seen from the extension: start it, stop it, follow its event
 // stream and call its local API (../shared/api.ts).
@@ -67,12 +67,12 @@ export class VoiceProcess {
   private info: VoiceInfo | undefined;
   private onEvent: (entry: StreamEntry) => unknown;
 
-  private notify: (text: string) => void;
+  private lkProgress: LkProgress;
 
-  /** `notify` is told about something slow that happens while starting. */
-  constructor(onEvent: (entry: StreamEntry) => unknown, notify: (text: string) => void = () => {}) {
+  /** `lkProgress` is told how the download of `lk` goes, if a start needs one. */
+  constructor(onEvent: (entry: StreamEntry) => unknown, lkProgress: LkProgress = {}) {
     this.onEvent = onEvent;
-    this.notify = notify;
+    this.lkProgress = lkProgress;
   }
 
   /** Start the voice process (or join one that is already running) and follow its events. */
@@ -81,7 +81,7 @@ export class VoiceProcess {
     if (!this.info) {
       if (process.platform !== 'darwin') throw new Error('pi-earpiece only runs on macOS for now.');
       if (!apiKeySource()) throw new Error('Add your OpenAI API key in /voice settings first.');
-      const lk = await ensureLk(this.notify);
+      const lk = await ensureLk(this.lkProgress);
       const audio = await chosenAudio();
       mkdirSync(STATE_DIR, { recursive: true });
       rmSync(VOICE_INFO_PATH, { force: true });

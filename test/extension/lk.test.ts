@@ -28,7 +28,14 @@ function release() {
   return { archive, sha256: createHash('sha256').update(archive).digest('hex') };
 }
 const serves = (body: Buffer, status = 200) =>
-  vi.stubGlobal('fetch', async () => new Response(new Uint8Array(body), { status }));
+  vi.stubGlobal(
+    'fetch',
+    async () =>
+      new Response(new Uint8Array(body), {
+        status,
+        headers: { 'content-length': String(body.length) },
+      }),
+  );
 
 beforeEach(async () => {
   ({ home } = tempHome());
@@ -71,6 +78,21 @@ describe('installLk', () => {
     expect(existsSync(join(home, 'bin', 'lk.tar.gz'))).toBe(false);
   });
 
+  it('reports how far the download is, from nothing to all of it, then that it is installed', async () => {
+    const { archive, sha256 } = release();
+    serves(archive);
+    const seen: string[] = [];
+    await lk.installLk(
+      { url: 'https://example.test/lk.tar.gz', sha256 },
+      {
+        downloading: (done, total) => seen.push(`${done}/${total}`),
+        downloaded: () => seen.push('installed'),
+      },
+    );
+    expect(seen[0]).toBe(`0/${archive.length}`);
+    expect(seen.slice(-2)).toEqual([`${archive.length}/${archive.length}`, 'installed']);
+  });
+
   it('installs nothing when the download is not the file expected', async () => {
     serves(release().archive);
     await expect(
@@ -95,15 +117,13 @@ describe('installLk', () => {
 describe('ensureLk', () => {
   it('uses the lk that is there without downloading or saying anything', async () => {
     fakeLk();
-    const notify = vi.fn();
-    expect(await lk.ensureLk(notify)).toMatch(/\/lk$/);
-    expect(notify).not.toHaveBeenCalled();
+    const downloading = vi.fn();
+    expect(await lk.ensureLk({ downloading })).toMatch(/\/lk$/);
+    expect(downloading).not.toHaveBeenCalled();
   });
 
-  it('says it is downloading before it does', async () => {
+  it('downloads it when there is none', async () => {
     serves(Buffer.from('x'), 500);
-    const notify = vi.fn();
-    await expect(lk.ensureLk(notify)).rejects.toThrow(/Couldn't download/);
-    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/^Downloading LiveKit's lk/));
+    await expect(lk.ensureLk()).rejects.toThrow(/Couldn't download/);
   });
 });

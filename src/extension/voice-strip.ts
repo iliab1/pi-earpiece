@@ -17,9 +17,19 @@ export type Paint = (tone: Tone, text: string) => string;
 const plain: Paint = (_tone, text) => text;
 const LABELS = { user: 'you  ', assistant: 'voice' } as const;
 
+/** `████████░░░░░░░░  52%  20 of 38 MB`, or just the megabytes when the total isn't known. */
+export function progressBar(done: number, total: number, width = 20): string {
+  const mb = (bytes: number) => Math.round(bytes / 1_000_000);
+  if (total <= 0) return `${mb(done)} MB`;
+  const part = Math.min(1, done / total);
+  const filled = Math.round(part * width);
+  return `${'█'.repeat(filled)}${'░'.repeat(width - filled)}  ${Math.round(part * 100)}%  ${mb(done)} of ${mb(total)} MB`;
+}
+
 export class VoiceStrip {
   private transcript = new Transcript();
   private started = false;
+  private setup: string | undefined;
   private muted = false;
   private working = false;
   private userSpeaking = false;
@@ -28,6 +38,11 @@ export class VoiceStrip {
 
   constructor(muteKey = 'alt+s') {
     this.muteKey = muteKey;
+  }
+
+  /** What is taking time before voice can start, such as a download; undefined when it is over. */
+  settingUp(what: string | undefined) {
+    this.setup = what;
   }
 
   /** The voice process is up and listening. */
@@ -70,7 +85,7 @@ export class VoiceStrip {
 
   private state(): [Tone, string, string, string] {
     const off = '/voice off';
-    if (!this.started) return ['muted', '○', 'voice starting…', ''];
+    if (!this.started) return ['muted', '○', this.setup ?? 'voice starting…', ''];
     if (this.muted) return ['error', '●', 'muted', `${this.muteKey} to talk · ${off}`];
     const hint = `${this.muteKey} mute · ${off}`;
     if (this.userSpeaking) return ['success', '●', 'hearing you', hint];

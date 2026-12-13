@@ -47,15 +47,36 @@ export function findLk(): string | undefined {
     .find(runnable);
 }
 
+/** Told how a download of `lk` is going, so the user can see it. */
+export interface LkProgress {
+  /** Bytes so far, and how many there will be (0 if the server didn't say). */
+  downloading?(done: number, total: number): void;
+  /** It is installed. */
+  downloaded?(): void;
+}
+
 /** Download `release` and put its `lk` at LK_PATH. Rejects, installing nothing, if it isn't the file expected. */
-export async function installLk(release: Release | undefined = RELEASES[process.arch]) {
+export async function installLk(
+  release: Release | undefined = RELEASES[process.arch],
+  progress: LkProgress = {},
+) {
   if (process.platform !== 'darwin' || !release)
     throw new Error('pi-earpiece only runs on macOS for now.');
   let archive: Buffer;
   try {
     const response = await fetch(release.url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    archive = Buffer.from(await response.arrayBuffer());
+    const total = Number(response.headers.get('content-length')) || 0;
+    const pieces: Uint8Array[] = [];
+    let done = 0;
+    progress.downloading?.(0, total);
+    // Piece by piece, so the user can see how far it is.
+    for await (const piece of response.body as unknown as AsyncIterable<Uint8Array>) {
+      pieces.push(piece);
+      done += piece.length;
+      progress.downloading?.(done, total);
+    }
+    archive = Buffer.concat(pieces);
   } catch (err) {
     throw new Error(
       `Couldn't download LiveKit's lk (${(err as Error).message}). Check the connection, or install it yourself: brew install livekit-cli`,
@@ -78,13 +99,13 @@ export async function installLk(release: Release | undefined = RELEASES[process.
   } finally {
     rmSync(tarball, { force: true });
   }
+  progress.downloaded?.();
 }
 
-/** The `lk` to run, downloaded first if there is none. `notify` is told before a download starts. */
-export async function ensureLk(notify: (text: string) => void = () => {}): Promise<string> {
+/** The `lk` to run, downloaded first if there is none. `progress` is told how a download goes. */
+export async function ensureLk(progress: LkProgress = {}): Promise<string> {
   const found = findLk();
   if (found) return found;
-  notify("Downloading LiveKit's lk, which runs the microphone and speakers (about 40 MB, once)…");
-  await installLk();
+  await installLk(undefined, progress);
   return LK_PATH;
 }
