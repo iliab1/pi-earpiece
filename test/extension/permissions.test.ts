@@ -20,6 +20,21 @@ describe('what the voice is told the session wants to do', () => {
       'use mcp: github:create_issue',
     );
     expect(say({})).toBe('use a tool');
+    expect(say({ surface: 'grep' })).toBe('use the grep tool');
+  });
+
+  it('finds the file in what the permission extension shows of the tool’s input', () => {
+    const read = { surface: 'read', toolName: 'read', value: 'read', path: null };
+    expect(say(read)).toBe('read a file');
+    expect(
+      say({
+        ...read,
+        toolInputPreview: `for path '${process.cwd()}/package.json', offset 1, limit 100`,
+      }),
+    ).toBe('read the file package.json');
+    expect(say({ surface: 'grep', value: 'grep', toolInputPreview: 'for pattern TODO' })).toBe(
+      'use the grep tool, for pattern TODO',
+    );
   });
 
   it('cuts a long command short', () => {
@@ -174,6 +189,7 @@ describe('permission questions by voice', () => {
     host.broadcast('permissions:ui_prompt', PUSH);
     await asked();
     expect(host.voice.asked[0]).toMatchObject({ id: 'r1', answerable: false });
+    expect(host.voice.asked[0]!.text).toContain('Permission questions in /voice settings');
   });
 
   it('says nothing at all when the setting is off', async () => {

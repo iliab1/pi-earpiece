@@ -44,7 +44,24 @@ const NO = [
   'reject',
 ];
 /** Words that may stand around a yes without changing it. */
-const FILLER = ['please', 'thanks', 'thank you', 'it', 'that', 'this', 'um', 'uh', 'oh', 'well'];
+const FILLER = [
+  'please',
+  'thanks',
+  'thank you',
+  'can you',
+  'could you',
+  'you can',
+  'the request',
+  'the command',
+  'just',
+  'it',
+  'that',
+  'this',
+  'um',
+  'uh',
+  'oh',
+  'well',
+];
 /** A yes is a short answer; a sentence is something else. */
 const MAX_YES_WORDS = 6;
 

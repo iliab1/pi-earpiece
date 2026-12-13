@@ -11,6 +11,9 @@ describe('classify: is this a yes or a no?', () => {
     'Okay, that’s fine.',
     'Allow it',
     'Yes please',
+    'Okay, uh please approve',
+    'Um, can you approve the request',
+    '. Approved',
   ])('takes "%s" as yes', (said) => expect(classify(said)).toBe('yes'));
 
   it.each([

@@ -34,6 +34,8 @@ interface Request {
   toolName?: unknown;
   command?: unknown;
   path?: unknown;
+  /** The tool's input in a few words, where the permission extension gives it. */
+  toolInputPreview?: unknown;
   /** What the rule that asked was about; this, not what is shown, decides what a link may allow. */
   accessIntent?: { surface?: unknown } | null;
 }
@@ -72,15 +74,24 @@ const short = (value: string) => (value.length > 200 ? `${value.slice(0, 200)}�
 
 /** What the session wants leave to do, as the end of "may it …" and "permission to …". */
 export function describe(request: Request): string {
-  const surface = text(request.surface) || text(request.toolName) || 'a tool';
+  const surface = text(request.surface) || text(request.toolName);
+  // For a tool without rules of its own the value is only the tool's name again.
+  const named = text(request.value) === surface ? '' : text(request.value);
+  const preview = text(request.toolInputPreview);
+  const file = /\bpath '([^']+)'/.exec(preview)?.[1] ?? '';
   const value = short(
-    (text(request.value) || text(request.command) || text(request.path)).replace(/\s+/g, ' '),
+    (named || text(request.command) || text(request.path) || file)
+      .replace(`${process.cwd()}/`, '')
+      .replace(/\s+/g, ' '),
   );
+  if (!surface) return 'use a tool';
   if (surface === 'bash') return `run the command: ${value}`;
   if (surface === 'external_directory' || surface === 'path')
     return `reach a path outside the project: ${value}`;
-  if (['read', 'write', 'edit'].includes(surface)) return `${surface} the file ${value}`;
-  return value ? `use ${surface}: ${value}` : `use ${surface}`;
+  if (['read', 'write', 'edit'].includes(surface))
+    return value ? `${surface} the file ${value}` : `${surface} a file`;
+  if (value) return `use ${surface}: ${value}`;
+  return preview ? `use the ${surface} tool, ${short(preview)}` : `use the ${surface} tool`;
 }
 
 /**
@@ -193,7 +204,12 @@ export class VoicePermissions {
     void this.voice.post('/ask', {
       id,
       answerable: false,
-      text: `Tell the user, in one short sentence, that the coding session is waiting for their permission to ${what}, and that they answer it on screen.`,
+      text:
+        `Tell the user, in one short sentence, that the coding session is waiting for their permission to ${what}, and that they answer it on screen.` +
+        // Say how to change that only to someone who tries: it is not news every time.
+        (chosen() === 'answer'
+          ? ''
+          : ' You cannot answer it for them. If they try to answer you aloud, tell them that spoken answers are off, and that they turn them on under Permission questions in /voice settings.'),
     });
   }
 
