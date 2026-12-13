@@ -65,6 +65,18 @@ describe('Announcer', () => {
     expect(spoken).toEqual(['May it run the migration?']);
   });
 
+  it('says news as earlier news when the user asked for something new before hearing it', () => {
+    announcer.setUserState('speaking');
+    announcer.enqueue('announce', 'Got it.');
+    announcer.overtaken();
+    announcer.overtaken(); // a second request does not say it twice
+    announcer.setUserState('listening');
+    wait(2500);
+    expect(spoken).toEqual([
+      "This came in before the user's latest request. Say it as earlier news, not as the answer to that request: Got it.",
+    ]);
+  });
+
   it('merges what queued up into one announcement, with questions last', () => {
     announcer.setUserState('speaking');
     announcer.enqueue('ask', 'May it push?');

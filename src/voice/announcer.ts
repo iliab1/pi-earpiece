@@ -28,6 +28,9 @@ interface Item {
   key?: string | undefined;
 }
 
+const EARLIER =
+  "This came in before the user's latest request. Say it as earlier news, not as the answer to that request:";
+
 export class Announcer {
   private queue: Item[] = [];
   private userState: UserState = 'listening';
@@ -72,6 +75,17 @@ export class Announcer {
     if (this.queue.length && this.o.autoTick && !this.timer) {
       this.timer = setInterval(() => this.tick(), 250);
       this.timer.unref?.();
+    }
+  }
+
+  /**
+   * The user asked for something new before the queued news was said. It is still
+   * told, but as earlier news: said plainly, it sounds like the answer to the new request.
+   */
+  overtaken() {
+    for (const item of this.queue) {
+      if (item.priority !== 'announce' || item.text.startsWith(EARLIER)) continue;
+      item.text = `${EARLIER} ${item.text}`;
     }
   }
 

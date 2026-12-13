@@ -214,6 +214,8 @@ export class VoiceAgent extends voice.Agent {
     // Handed over a sound and no words: there is nothing to ask the session.
     if (!said) return answer("That wasn't a request: nothing was passed to the session.");
     this.lastDelegation = Date.now();
+    // News still waiting to be said is now older than what the user just asked.
+    this.announcer.overtaken();
     console.log(`[delegation] ${d.id}: "${said}"`);
     try {
       const reply = await this.host.handleSpeech(said, 'request', earlier);
