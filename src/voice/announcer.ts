@@ -143,6 +143,7 @@ export class Announcer {
       count: items.length,
       priorities: items.map((i) => i.priority),
       waitedMs: Math.max(...items.map((i) => now - i.at)),
+      keys: items.flatMap((i) => (i.key ? [i.key] : [])),
       text,
     });
     this.deliver(text);

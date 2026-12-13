@@ -11,7 +11,13 @@ const api = await startApiServer({
   log,
   host: new HostBridge(log),
   infoPath: VOICE_INFO_PATH,
-  voice: { injectText: () => true, setMuted: () => true, announce: () => {} },
+  voice: {
+    injectText: () => true,
+    setMuted: () => true,
+    announce: () => {},
+    ask: () => {},
+    cancelAsk: () => {},
+  },
 });
 log.log('session.start', {});
 

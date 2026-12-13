@@ -8,6 +8,9 @@
 //   POST /voice/mute        { muted } -> { ok, muted }
 //   POST /announce          { text } -> { ok }               said at the next pause
 //   POST /host/reply        { id, reply } -> { ok }          answers a `host.request` event
+//   POST /ask               { id, text, answerable } -> { ok }   a permission question, asked at the next pause;
+//                           if answerable, a spoken yes or no comes back as a `permission.answer` event
+//   POST /ask/cancel        { id } -> { ok }                 the question was answered another way
 //
 // Every call except /health needs `Authorization: Bearer <token>`. The voice process writes
 // its port and token to VOICE_INFO_PATH (mode 600) while it runs and removes it on close.
@@ -82,10 +85,23 @@ export interface VoiceEvents {
     covers: string[];
   };
 
+  // Permission questions
+  /** The voice has started asking a permission question aloud. */
+  'permission.asked': { id: string };
+  /** The user answered an answerable permission question aloud. */
+  'permission.answer': { id: string; answer: 'yes' | 'no' };
+
   // Announcer
   'announcer.queued': { priority: 'ask' | 'announce'; text: string; pending: number };
   'announcer.held': { reason: string; pending: number };
-  'announcer.delivered': { count: number; priorities: string[]; waitedMs: number; text: string };
+  'announcer.delivered': {
+    count: number;
+    priorities: string[];
+    waitedMs: number;
+    text: string;
+    /** The keys of the items said, for those that have one. */
+    keys: string[];
+  };
   'announcer.dropped': { key: string; pending: number };
 
   error: {

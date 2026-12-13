@@ -30,6 +30,15 @@ export class FakeVoice {
   announce(text: string) {
     this.announced.push(text);
   }
+  /** Permission questions it was asked to put to the user, and those taken back. */
+  asked: { id: string; text: string; answerable: boolean }[] = [];
+  cancelled: string[] = [];
+  ask(id: string, text: string, answerable: boolean) {
+    this.asked.push({ id, text, answerable });
+  }
+  cancelAsk(id: string) {
+    this.cancelled.push(id);
+  }
 }
 
 /** The host's dialogs. Each `select` and `input` takes the next of `answers`. */
@@ -59,6 +68,9 @@ export class FakeUI {
   setWidget = (_key: string, lines?: string[]) => void (this.widget = lines);
 }
 
+/** The id of the fake host's session. */
+export const SESSION_ID = 'session-1';
+
 /** `settings` is what the settings file holds when the host loads the extension. */
 export async function startFakeHost({ voiceRunning = true, settings = {} } = {}) {
   const paths = tempHome();
@@ -77,8 +89,13 @@ export async function startFakeHost({ voiceRunning = true, settings = {} } = {})
   const ctx = {
     ui,
     cwd: '/work/shop',
-    sessionManager: { getBranch: () => session.map((message) => ({ type: 'message', message })) },
+    sessionManager: {
+      getBranch: () => session.map((message) => ({ type: 'message', message })),
+      getSessionId: () => SESSION_ID,
+    },
   };
+  /** The bus extensions share: what the permission extension broadcasts on. */
+  const bus = new Map<string, ((data: unknown) => void)[]>();
   const call = (handler: Handler | undefined, ...args: unknown[]) =>
     (handler as ((...a: unknown[]) => unknown) | undefined)?.(...args);
 
@@ -89,6 +106,10 @@ export async function startFakeHost({ voiceRunning = true, settings = {} } = {})
     registerMessageRenderer: (_type: string, r: Handler) => (renderer = r),
     sendUserMessage,
     sendMessage,
+    events: {
+      on: (channel: string, handler: (data: unknown) => void) =>
+        void bus.set(channel, [...(bus.get(channel) ?? []), handler]),
+    },
   } as never);
 
   const log = new EventLog({ write: false });
@@ -123,6 +144,8 @@ export async function startFakeHost({ voiceRunning = true, settings = {} } = {})
     pressKey: async (key: string) => call(shortcuts.get(key), ctx),
     /** A session event, such as `agent_start`. Resolves with what the extension returned. */
     emit: async (event: string, data: unknown = {}) => call(handlers.get(event), data, ctx),
+    /** Another extension broadcasts something to all extensions. */
+    broadcast: (channel: string, data: unknown) => bus.get(channel)?.forEach((h) => h(data)),
     /** `/voice on`, resolved once the extension is following the voice's events. */
     turnVoiceOn: async () => {
       const following = new Promise((resolve) =>

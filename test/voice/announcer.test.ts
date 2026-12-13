@@ -97,4 +97,15 @@ describe('Announcer', () => {
     wait(5000);
     expect(spoken).toEqual([]);
   });
+
+  it('says which keyed items an announcement carried, so an answer can be waited for', () => {
+    const delivered: unknown[] = [];
+    const keyed = new Announcer(() => {}, {
+      now: () => now,
+      autoTick: false,
+      onEvent: (type, data) => type === 'delivered' && delivered.push(data),
+    });
+    keyed.enqueue('ask', 'May it push?', 'permission-1');
+    expect(delivered).toMatchObject([{ keys: ['permission-1'] }]);
+  });
 });

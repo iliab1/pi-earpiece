@@ -6,6 +6,7 @@ import { Announcer } from './announcer.ts';
 import type { EventLog } from './event-log.ts';
 import type { HostBridge } from './host-bridge.ts';
 import { LeftoverSpeech } from './leftover-speech.ts';
+import { PermissionQuestions } from './permission-questions.ts';
 import { withoutNoise } from './spoken-words.ts';
 
 // GPT-Live in client delegation mode. The voice model handles the conversation;
@@ -43,8 +44,22 @@ export class VoiceAgent extends voice.Agent {
       console.log(`[announce] ${text.slice(0, 160)}`);
       this.live()?.appendCommentary(text);
     },
-    { onEvent: (type, data) => this.log.log(`announcer.${type}`, data) },
+    {
+      onEvent: (type, data) => {
+        this.log.log(`announcer.${type}`, data);
+        // A permission question is being said: a yes or no counts from now on.
+        if (type !== 'delivered') return;
+        for (const id of (data as { keys: string[] }).keys)
+          if (this.answerable.has(id)) {
+            this.questions.asked(id);
+            this.log.log('permission.asked', { id });
+          }
+      },
+    },
   );
+  // Permission questions the user may answer aloud (permission-questions.ts).
+  private questions = new PermissionQuestions();
+  private answerable = new Set<string>();
 
   muted = false;
 
@@ -102,6 +117,36 @@ export class VoiceAgent extends voice.Agent {
     this.announcer.enqueue('announce', text);
   }
 
+  /** Ask a permission question at the next pause; questions need a shorter pause than news. */
+  ask(id: string, text: string, answerable: boolean): void {
+    if (answerable) this.answerable.add(id);
+    this.announcer.enqueue('ask', text, id);
+  }
+
+  /** A permission question was answered another way. */
+  cancelAsk(id: string): void {
+    this.answerable.delete(id);
+    this.questions.close(id);
+    this.announcer.drop(id);
+  }
+
+  /**
+   * The user's words, if they answer a permission question that was asked aloud.
+   * The answer is reported once; true means the words were an answer, and so are
+   * not a request, a follow-up or part of the conversation the session gets.
+   */
+  private answersQuestion(text: string): boolean {
+    if (this.muted) return false;
+    const answered = this.questions.heard(text);
+    if (!answered) return false;
+    if (answered.fresh) {
+      this.answerable.delete(answered.id);
+      console.log(`[permission] ${answered.id}: ${answered.answer}`);
+      this.log.log('permission.answer', { id: answered.id, answer: answered.answer });
+    }
+    return true;
+  }
+
   override async onEnter(): Promise<void> {
     const live = this.live();
     if (!live) throw new Error('Expected GPTLiveSession');
@@ -145,9 +190,11 @@ export class VoiceAgent extends voice.Agent {
       // The voice's own "[chuckle]" is not words either.
       const text = withoutNoise(item.textContent ?? '');
       if (!text.trim()) return;
+      // A yes or no to a permission question is for the extension alone.
+      const answer = item.role === 'user' && this.answersQuestion(text);
       // The part of it a delegation already carried: the host session has those words
       // as a request of its own, so the extension leaves them out of the conversation.
-      const delegated = item.role === 'user' ? this.leftover.userTurn(text) : '';
+      const delegated = item.role === 'user' && !answer ? this.leftover.userTurn(text) : '';
       this.log.log('turn', {
         role: item.role,
         text,
@@ -191,6 +238,14 @@ export class VoiceAgent extends voice.Agent {
   private async delegate(d: openai.realtime.GPTLiveDelegation) {
     // GPT-Live can delegate mid-sentence: send the turns since the last hand-over too.
     const pending = withoutNoise(d.pendingTranscript);
+    // GPT-Live may hand over the user's yes or no as if it were a request.
+    if (this.answersQuestion(pending)) {
+      this.log.log('delegation.start', { id: d.id, pendingTranscript: d.pendingTranscript });
+      this.live()?.appendCommentary('Their answer was recorded. Only acknowledge it, briefly.', {
+        delegationId: d.id,
+      });
+      return;
+    }
     const earlier = this.leftover.delegated(pending);
     const said = [...earlier, pending]
       .map((s) => s.trim())

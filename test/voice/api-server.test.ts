@@ -44,6 +44,22 @@ describe('the voice process’s local API', () => {
     api = await startApiServer({ voice, host, log }); // for afterEach
   });
 
+  it('takes a permission question to ask, and takes it back', async () => {
+    expect(
+      (await post('/ask', { id: 'r1', text: ' May it push? ', answerable: true })).status,
+    ).toBe(200);
+    expect((await post('/ask', { id: 'r2', text: 'Waiting on screen.' })).status).toBe(200);
+    expect(voice.asked).toEqual([
+      { id: 'r1', text: 'May it push?', answerable: true },
+      { id: 'r2', text: 'Waiting on screen.', answerable: false },
+    ]);
+    expect((await post('/ask', { text: 'no id' })).status).toBe(400);
+    expect((await post('/ask', { id: 'r3', text: ' ' })).status).toBe(400);
+    expect((await post('/ask/cancel', { id: 'r1' })).status).toBe(200);
+    expect((await post('/ask/cancel', {})).status).toBe(400);
+    expect(voice.cancelled).toEqual(['r1']);
+  });
+
   it('needs the token everywhere except /health', async () => {
     expect((await fetch(url('/health'))).status).toBe(200);
     expect((await post('/announce', { text: 'hi' }, 'wrong')).status).toBe(401);

@@ -15,6 +15,10 @@ export interface VoiceControl {
   injectText(mode: InputMode, text: string): boolean;
   setMuted(muted: boolean): boolean;
   announce(text: string): void;
+  /** Ask a permission question at the next pause. If `answerable`, a spoken yes or no is reported. */
+  ask(id: string, text: string, answerable: boolean): void;
+  /** The question was answered another way: don't ask it, or stop waiting for an answer. */
+  cancelAsk(id: string): void;
 }
 
 export interface ApiServerOptions {
@@ -115,6 +119,19 @@ export async function startApiServer(opts: ApiServerOptions): Promise<ApiServer>
       const { text } = await readJson(req);
       if (typeof text !== 'string' || !text.trim()) throw new HttpError(400, 'text required');
       opts.voice.announce(text.trim().slice(0, MAX_INPUT_CHARS));
+      return { ok: true };
+    },
+    'POST /ask': async (req) => {
+      const { id, text, answerable } = await readJson(req);
+      if (typeof id !== 'string' || !id || typeof text !== 'string' || !text.trim())
+        throw new HttpError(400, 'id and text required');
+      opts.voice.ask(id, text.trim().slice(0, MAX_INPUT_CHARS), answerable === true);
+      return { ok: true };
+    },
+    'POST /ask/cancel': async (req) => {
+      const { id } = await readJson(req);
+      if (typeof id !== 'string' || !id) throw new HttpError(400, 'id required');
+      opts.voice.cancelAsk(id);
       return { ok: true };
     },
     'POST /voice/mute': async (req) => {
