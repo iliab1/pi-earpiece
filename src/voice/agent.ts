@@ -21,14 +21,25 @@ const PERSONA = dedent`
 
   The coding session does the actual work: it reads and changes code, runs commands and answers questions about the project.
   Delegate every request about that work: doing something, changing or stopping what it is doing, or asking what it found.
-  While it's being handled, give one very short acknowledgement ("on it") and don't invent results.
+  Saying "on it" starts nothing: the work only begins when you hand the request over, so hand it over first.
+  While it's being handled, give one very short acknowledgement ("on it"). Never say how something went unless you were told: you can't see the session's work yourself.
   When you're told what the session reported, say it in one or two short sentences in your own words: the outcome, not the details, which they can read on screen. Then let them decide what's next.
   Don't read out code, file paths or raw commands unless asked; describe them in plain words.
   Answer greetings, small talk, and general programming questions yourself without delegating.
 
+  Sometimes the session needs the user's permission before it does something. You never give or refuse it yourself.
+  When you're told to ask them, ask, and their spoken yes or no is recorded for the session; then just acknowledge it.
+  When you're told a question is waiting on screen, say so; they answer it there.
+  If they want to approve something and no question is waiting (it was already refused, or it timed out), delegate a request to try it again. Don't put the question yourself: wait until you're told to ask.
+
   They may also type or paste text (errors, file paths, code) while talking. It reaches you as context.
   Don't read pastes aloud or comment on them unprompted; use them when they refer to "this" or ask about it.
 `;
+
+/** What GPT-Live is told when words it kept to itself started nothing in the session. */
+export const notHandedOver = (text: string) =>
+  `You did not hand this to the coding session, so it has not seen it and no work has started: "${text}". ` +
+  'If it asks for coding work, hand it over now. Until you have handed something over and been told the outcome, do not say it is being done or how it went.';
 
 export class VoiceAgent extends voice.Agent {
   private host: HostBridge;
@@ -232,7 +243,11 @@ export class VoiceAgent extends voice.Agent {
     const text = parts.join(' ');
     console.log(`[leftover] "${text}"`);
     this.log.log('delegation.leftover', { text });
-    await this.host.handleSpeech(text, 'continued', parts);
+    const reply = await this.host.handleSpeech(text, 'continued', parts);
+    // The session is idle and did not take these words: nothing is being done about
+    // them. GPT-Live sometimes says "on it" without handing over, and then makes up
+    // a result. Tell it, silently, where things stand.
+    if (!reply) this.live()?.appendThinking(notHandedOver(text));
   }
 
   private async delegate(d: openai.realtime.GPTLiveDelegation) {
