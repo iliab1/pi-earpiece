@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" fill="none">
+  <rect width="1200" height="300" rx="24" fill="#1e1e1e"/>
+  <g transform="translate(190 78) scale(6)" stroke="#dcddde" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 8.5a6.5 6.5 0 1 1 13 0c0 6-6 6-6 10a3.5 3.5 0 1 1-7 0"/>
+    <g stroke="#7c5cff">
+      <path d="M15 8.5a2.5 2.5 0 0 0-5 0v1a2 2 0 1 1 0 4"/>
+    </g>
+  </g>
+  <text x="352" y="168" fill="#dcddde" font-family="-apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="96" font-weight="700" letter-spacing="-3">pi-earpiece</text>
+  <text x="356" y="222" fill="#9a9a9a" font-family="-apple-system, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="28">Talk to the Pi or omp session you already have open.</text>
+</svg>

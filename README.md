@@ -1,4 +1,9 @@
-<p><img src="https://raw.githubusercontent.com/iliab1/pi-earpiece/main/assets/banner.png" alt="pi-earpiece" width="1100"></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/iliab1/pi-earpiece/main/assets/banner-dark.svg">
+    <img src="https://raw.githubusercontent.com/iliab1/pi-earpiece/main/assets/banner-light.svg" alt="pi-earpiece" width="720">
+  </picture>
+</p>
 
 # pi-earpiece
 
