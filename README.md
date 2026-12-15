@@ -1,3 +1,5 @@
+<p><img src="https://raw.githubusercontent.com/iliab1/pi-earpiece/main/assets/banner.png" alt="pi-earpiece" width="1100"></p>
+
 # pi-earpiece
 
 **Talk to the Pi or omp session you already have open.**

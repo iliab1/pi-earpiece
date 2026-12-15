@@ -19,7 +19,8 @@
   "pi": {
     "extensions": [
       "./src/index.ts"
-    ]
+    ],
+    "image": "https://raw.githubusercontent.com/iliab1/pi-earpiece/main/assets/banner.png"
   },
   "files": [
     "src",
