@@ -130,6 +130,6 @@ pnpm test:e2e # the real Pi and omp in a terminal, about a minute; needs tmux
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: …`, `fix: …`), with no `Co-Authored-By:` or "Generated with" lines. A git hook checks the message and runs `pnpm check` before each commit; CI checks both again.
 - The lint rules also enforce the boundaries in [ARCHITECTURE.md](ARCHITECTURE.md): the extension imports no dependency, and the extension and the voice process don't import each other.
 - `pnpm test:e2e` runs a whole voice conversation in the real Pi, and in omp if it is installed: what the strip shows, a spoken request reaching the model, the mute key, the settings menu, and the voice process starting and stopping. The model, the voice and `lk` are stand-ins, so it costs nothing.
-- No test starts a real voice conversation. Those cost money, so try one by hand with `/voice`.
+- `pnpm test:live` is a real voice conversation: macOS speaks into the virtual microphone [BlackHole 2ch](https://github.com/ExistentialAudio/BlackHole), and the real voice answers permission questions. It needs your OpenAI key in `~/.pi-earpiece/.env`, costs money on every run, and is heard on the speakers, so it is not part of CI.
 
 pi-earpiece grew out of [earpiece](https://github.com/iliab1/earpiece), a standalone voice harness for coding agents, where the benchmark and research notes live.
